@@ -438,6 +438,7 @@ return {
         { "<leader>n", group = "Notifications" },
         { "<leader>q", group = "Quit / session" },
         { "<leader>s", group = "Search" },
+        { "<leader>t", group = "Tutor" },
         { "<leader>u", group = "UI toggles" },
         { "<leader>x", group = "Diagnostics" },
         { "[", group = "Previous" },

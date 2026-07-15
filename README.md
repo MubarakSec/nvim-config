@@ -123,8 +123,37 @@ Flutter commands live under `<leader>F`: `Fr` run, `Fl` reload, `FR` restart,
 quit.
 
 Other useful mappings include `<leader>z` for Zen mode, `<leader>.` for a
-scratch buffer, `<leader>t` and `<leader>T` for the basic and advanced tutors,
-and `<leader>u...` for UI toggles.
+scratch buffer, `<leader>tt` for Rival Academy, and `<leader>u...` for UI
+toggles.
+
+## Rival Academy
+
+`:Tutor1` is a 57-checkpoint interactive Neovim campaign rather than a static
+cheat sheet. It starts with modes and movement, builds through Vim's editing
+grammar, then teaches this config's Explorer, pickers, completion, LSP,
+formatting, runner, Git, debugger, Flutter workflow, optional AI, maintenance,
+and recovery. It also includes seven replayable daily circuits, a 30-day route,
+and a searchable field manual.
+
+Progress and edited exercises live under Neovim's state directory, so using and
+saving the tutor never modifies this repository. Real IDE lessons use a
+generated, disposable local Git project with actual Python, Lua, JavaScript,
+shell, web, log, and data files.
+
+| Command or key | Action |
+| --- | --- |
+| `:Tutor1` / `<leader>tt` | Resume the next uncleared mission |
+| `:TutorMap` / `<leader>tm` | Choose an act |
+| `:TutorStats` / `<leader>tp` | Show rank, progress, and XP |
+| `:TutorCheck` / `<leader>tc` | Mark the current mission or daily clear |
+| `:TutorRetry` / `<leader>tr` | Restore only the current Markdown arena |
+| `:TutorDaily` / `<leader>td` | Open today's circuit |
+| `:TutorArena` / `<leader>ta` | Open a real-file practice arena |
+| `:TutorArenaReset!` | Restore the practice project |
+| `:Tutor1Reset!` | Reset the whole campaign |
+
+The original advanced document remains available through `:Tutor2` and
+`<leader>T`, but Tutor1 is now the authoritative, self-contained course.
 
 ## Languages and tools
 
@@ -174,7 +203,7 @@ lua/config/
   languages.lua     single source of truth for servers, tools, parsers
   format.lua        one formatter selector and save hook
   runner.lua        project-aware execution
-  tutor.lua         preserved tutorial commands
+  tutor.lua         Rival Academy progress, retry, and practice arenas
   lazy.lua          plugin bootstrap and manager settings
 lua/plugins/
   ui.lua            theme, dashboard, explorer, picker, status UI
