@@ -81,6 +81,8 @@ return {
               desc = "Neovim config",
               action = ":lua Snacks.dashboard.pick('files', { cwd = vim.fn.stdpath('config') })",
             },
+            { icon = "󰑴 ", key = "t", desc = "Rival Academy", action = ":Tutor1" },
+            { icon = "󰓎 ", key = "T", desc = "Rival Mastery", action = ":Tutor2" },
             { icon = "󰒲 ", key = "l", desc = "Lazy", action = ":Lazy" },
             { icon = " ", key = "q", desc = "Quit", action = ":qa" },
           },
@@ -357,7 +359,7 @@ return {
     dependencies = { "nvim-tree/nvim-web-devicons" },
     opts = {
       options = {
-        theme = "catppuccin",
+        theme = "catppuccin-nvim",
         globalstatus = true,
         disabled_filetypes = { statusline = { "dashboard", "snacks_dashboard" } },
         component_separators = { left = "│", right = "│" },

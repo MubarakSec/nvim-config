@@ -140,6 +140,12 @@ saving the tutor never modifies this repository. Real IDE lessons use a
 generated, disposable local Git project with actual Python, Lua, JavaScript,
 shell, web, log, and data files.
 
+`:Tutor2` is Rival Mastery, the month-two sequel. Its 36 checkpoints deepen
+precision editing, Ex automation, workspace state, Lua configuration craft,
+plugin reliability, LSP/DAP investigation, Git, performance, and reproducible
+shipping. It adds seven replayable Mastery circuits and reuses the disposable
+Academy project for every destructive drill.
+
 | Command or key | Action |
 | --- | --- |
 | `:Tutor1` / `<leader>tt` | Resume the next uncleared mission |
@@ -151,9 +157,17 @@ shell, web, log, and data files.
 | `:TutorArena` / `<leader>ta` | Open a real-file practice arena |
 | `:TutorArenaReset!` | Restore the practice project |
 | `:Tutor1Reset!` | Reset the whole campaign |
+| `:Tutor2` / `<leader>T` | Resume the next Rival Mastery mission |
+| `:Tutor2Map` / `<leader>tM` | Choose a Mastery section |
+| `:Tutor2Stats` / `<leader>tP` | Show Mastery rank, progress, and XP |
+| `:Tutor2Check` / `<leader>tC` | Mark a Mastery mission or circuit clear |
+| `:Tutor2Daily` / `<leader>tD` | Open today's Mastery circuit |
+| `:Tutor2Reset!` | Back up and reset the Mastery course |
 
-The original advanced document remains available through `:Tutor2` and
-`<leader>T`, but Tutor1 is now the authoritative, self-contained course.
+Tutor1 teaches dependable everyday fluency; Tutor2 turns it into project-scale
+speed, diagnosis, automation, and recovery. Reading either course is not the
+same as practicing it: attempt every challenge, verify the result, and transfer
+one technique into a real project that day.
 
 ## Languages and tools
 

@@ -1,578 +1,1156 @@
-===============================================================================
-=                       NVIM ADVANCED TUTOR (TUTOR2)                         =
-=                                                                            =
-=  OPEN:  :Tutor2          or  <leader>T                                    =
-=  RESET: :Tutor2Reset                                                      =
-=                                                                            =
-=  This covers: registers, marks, folds, quickfix, buffers,                  =
-=  :g command, capture groups, diff, terminal, and more advanced workflows.  =
-===============================================================================
+<!-- RIVAL_TUTOR2_VERSION:2026.07.2 -->
+<!-- markdownlint-disable MD013 MD024 MD033 MD036 -->
+# Rival Mastery — Tutor2
 
+## The Month-Two Neovim campaign
 
+Welcome back, pilot.
 
+Tutor1 taught you how to operate this editor safely and use its IDE systems.
+Tutor2 is different: it trains judgment under pressure. You will turn edits
+into repeatable programs, control project-wide changes, investigate failures,
+debug real code, understand your Lua configuration, and prove that a change is
+ready to ship.
 
+This course improves Neovim fluency and software-development workflow. Reading
+it does not automatically improve programming knowledge. The gains come from
+attempting each challenge, checking the proof, recovering when it fails, and
+using one technique in a real project that day.
 
+Finish Tutor1 first, or begin here only if operator-motion grammar, buffers,
+LSP navigation, formatting, Git hunks, and basic debugging already feel
+comfortable.
 
+## Flight controls
 
+Your `<leader>` key is Space. Tutor2 keeps a working copy under Neovim's state
+directory. The first line is a version marker; leave it intact so upgrades can
+preserve completed checkpoint IDs. When the course changes, the previous
+working copy is backed up before migration.
 
+| Command or key | Action |
+| --- | --- |
+| `:Tutor2`, `<leader>T`, or `<leader>t2` | Resume the first uncleared Mastery mission |
+| `:Tutor2Map` or `<leader>tM` | Choose a Mastery section |
+| `:Tutor2Stats` or `<leader>tP` | Show rank, mission count, badges, and XP |
+| `:Tutor2Check` or `<leader>tC` | Mark the current mission or circuit clear |
+| `:Tutor2Daily` or `<leader>tD` | Open today's unlocked circuit |
+| `]m` / `[m` | Next / previous mission or circuit |
+| `:TutorArena` or `<leader>ta` | Choose a disposable real-file arena |
+| `:TutorArenaReset!` | Restore tracked Academy project files |
+| `:Tutor2Reset` | Ask before backing up and resetting Tutor2 |
+| `:Tutor2Reset!` | Back up and reset Tutor2 without the question |
 
+While Tutor2 is open, the lowercase keys `<leader>tm`, `<leader>tp`,
+`<leader>tc`, and `<leader>td` become contextual Mastery controls. Outside
+Tutor2, those lowercase keys still belong to Tutor1.
 
-===============================================================================
-= LESSON 1: REGISTERS (THE CLIPBOARD ON STEROIDS)                           =
-===============================================================================
+Markdown appears as editable source because this is an editor, not a browser.
+Headings, code, tables, and checkboxes are Treesitter-highlighted, while `#`,
+backticks, and fences remain visible so you can edit and learn from them.
 
-  Every time you delete or yank text, vim stores it in a "register".
-  Registers are named slots. The default is the `"` (unnamed) register.
+## Rules of engagement
 
-  CRITICAL REGISTERS:
-    ""        unnamed register (last yank/delete)
-    "0        last yank (yy, yw, etc.) — never overwritten by delete!
-    "1 to "9  delete history (1=last delete, 9=oldest)
-    "+        system clipboard (shared with other apps)
-    "*        selection clipboard (middle-click on Linux)
-    "a to "z  named registers (YOURS to use)
+1. Attempt the challenge before copying the loadout.
+2. Perform destructive work only in `:TutorArena` or another disposable repo.
+3. Read observable state—messages, clients, diffs, exit codes—before guessing.
+4. A checkpoint is earned only after its proof is true.
+5. Use `u`, Git, or `:TutorArenaReset!` to recover; recovery is part of mastery.
+6. Transfer one skill into real work within twenty-four hours.
 
-  Using a register:  `"x` before the command where x is the register.
+Each checkpoint is worth 100 XP. Daily circuits are worth 25 XP.
 
-  ---> EXERCISE: Yank a line, then paste from register 0.
+- Bronze: complete the proof with the loadout visible.
+- Silver: repeat it tomorrow without the loadout.
+- Gold: explain why it works and recover from one deliberate mistake.
 
-  1. Move to the line below.
-  2. Press  "ayy  (yank line into register 'a')
-  3. Press  j  to move down
-  4. Press  "ap   (paste from register 'a')
+## Preflight
 
-  This line gets yanked into register a.
+Run these non-destructive checks once:
 
-  Now paste it here: (move cursor here first)
+```text
+:version
+:Lazy health
+:checkhealth
+:Mason
+```
 
-  ---> EXERCISE: Copy to system clipboard.
+In a terminal, verify `git` and `rg`. Optional language missions also need their
+runtime, such as `python3`, `node`, `go`, or `cargo`. Mason installs editor
+tools; it does not replace those project runtimes.
 
-  1. Move to the line below.
-  2. Press  "+yy  to yank into system clipboard.
-  3. Open any other app and Ctrl+V to paste.
+`:Mason` may refresh its registry and cache in the background. Open it normally;
+do not run a hand-written registry refresh with a sixty-second wait.
 
-  This text is going to your system clipboard.
+### Verified headless smoke
 
-  ---> EXERCISE: See what's in your registers.
+A plain headless launch followed by `+qa` can print a startup error and still
+return exit code zero. Use this bounded smoke test instead:
 
-  :reg          show all registers
-  :reg "a       show specific register
+```sh
+nvim --headless -u ~/.config/nvim/init.lua \
+  '+lua vim.defer_fn(function() local ok = vim.v.errmsg == "" and vim.fn.exists(":Tutor2") == 2; if ok then print("smoke ok") end; vim.cmd(ok and "qa" or "cquit 1") end, 1000)'
+```
 
-  Press  :reg  now and look at the output. Press q to close.
+The one-second timer lets normal startup callbacks finish; it is not an install
+or Mason wait. Success prints `smoke ok` and exits zero. A startup error or
+missing Tutor2 command exits nonzero. Always read terminal output too.
 
-===============================================================================
-= LESSON 2: MARKS (BOOKMARKS FOR YOUR CODE)                                 =
-===============================================================================
+---
 
-  Marks let you bookmark positions in a file and jump back instantly.
+## Act I — Precision and reversibility
 
-    ma        set mark 'a' at cursor position
-    `a        jump to mark 'a' (exact position)
-    'a        jump to line of mark 'a' (first non-whitespace)
-    `.        jump to last edited position
-    `^        jump to last inserted position
-    `"        jump to last file position (when you left the file)
-    `[        jump to start of last change
-    `]        jump to end of last change
-    :marks    show all marks
-    :delm a   delete mark 'a'
+The first wing turns individual commands into controlled, reversible systems.
 
-  Global marks (capital letters = file-specific, lowercase = file-local):
-    mA        set mark 'A' — works across files!
-    `A        jump to mark 'A' from ANY file
+### Mission 01 — Branch the undo timeline
 
-  ---> EXERCISE: Set marks and jump between them.
+**Situation.** Linear undo is a myth. Editing after an undo creates another
+branch, and persistent undo can survive closing a file.
 
-  1. Move to the line ★A below. Press  ma  (set mark 'a')
-  2. Move to the line ★B below. Press  mb  (set mark 'b')
-  3. Press  `a  to jump back to ★A
-  4. Press  `b  to jump back to ★B
+**Loadout.** `u` and `<C-r>` move locally; `:undolist` reveals branches;
+`:earlier 1m` and `:later 1m` move by time; `<leader>fu` opens the visual undo
+history. Undo history is buffer-specific and is not a substitute for Git.
 
-  ★A  This is where mark A is set. Come back here with `a.
+**Challenge.**
 
-  Some text in between.
+1. Open `:TutorArena data` and change one status.
+2. Undo it, make a different change, then inspect `:undolist`.
+3. Visit both branches without losing the final version you want.
+4. Save, reopen the file, and confirm persistent undo still exists.
 
-  ★B  This is where mark B is set. Come back here with `b.
+**Proof.** You can identify the active branch and return to the chosen text.
 
-  Try  `.  to jump to your last edit (place cursor here and type something):
+**Recovery.** If lost, use `:TutorArenaReset!`; do not repeatedly press `u`
+without reading the undo list.
 
-  (press i, type "hi", Esc, then press `. to come back)
+- [ ] Mission clear — I can navigate and recover an undo branch deliberately. <!-- T2:M01 -->
 
-===============================================================================
-= LESSON 3: FOLDS (COLLAPSE CODE SECTIONS)                                  =
-===============================================================================
+### Mission 02 — Route text through registers
 
-  Folds let you collapse/hide sections of code.
+**Situation.** Deletes should not accidentally destroy the text you meant to
+paste.
 
-    zc        close fold
-    zo        open fold
-    zR        open ALL folds
-    zM        close ALL folds
-    za        toggle fold
-    zf        create fold (visual selection first)
-    zd        delete fold
+**Loadout.** `"0` holds the latest yank; `"1` through `"9` hold delete history;
+`"_` is the black-hole register; `"a` through `"z` are named; uppercase appends;
+`"+` is the system clipboard. Inspect with `:registers`.
 
-  Treesitter can auto-fold code. Try on the code below.
+**Challenge.**
 
-  ---> EXERCISE: Fold the function below.
+1. In `data.txt`, yank one line, delete another, then paste the original from
+   `"0`.
+2. Delete noise with `"_dd` and prove the unnamed paste did not change.
+3. Collect two nonadjacent lines using `"ayy` and `"Ayy`, then paste `"a`.
+4. In Insert mode, evaluate a small expression with `<C-r>=`.
 
-  1. Move cursor inside the function body (any line between { and }).
-  2. Press  zc  to close the fold.
-  3. Press  zo  to open it back.
-  4. Press  zM  to close all folds.
-  5. Press  zR  to open all folds.
+**Proof.** `:registers 0 a "` shows the expected contents before you paste.
 
-  function hello() {
-    console.log("this is inside a function");
-    console.log("it can be folded");
-    console.log("try zc to collapse this");
-    console.log("then zo to expand");
-  }
+**Transfer.** Use the black-hole register once today instead of repairing a
+damaged paste.
 
-  In real code, tree-sitter handles folding. Try it on any .lua or .py file.
+- [ ] Mission clear — I choose register side effects instead of accepting them. <!-- T2:M02 -->
 
-===============================================================================
-= LESSON 4: THE GLOBAL COMMAND (:g)                                         =
-===============================================================================
+### Mission 03 — Treat macros as small programs
 
-  :g is one of vim's most powerful commands. It runs a command on every
-  line matching a pattern.
+**Situation.** A good macro has an input position, one repeatable transformation,
+and a predictable final cursor position.
 
-    :g/pattern/command     run command on lines matching pattern
-    :g!/pattern/command    run command on lines NOT matching pattern
-    :v/pattern/command     same as :g! (v for "inverse")
+**Loadout.** Record with `q{register}` and stop with `q`. Execute with
+`@{register}`, repeat with `@@`, apply a count with `5@q`, and inspect with
+`:registers q`. `:normal @q` can apply a tested macro to addressed lines.
 
-  Combined with:
-    d     delete line
-    t$    copy line to end of file
-    m$    move line to end of file
-    s//   substitute on those lines
-    norm  run normal mode commands
+**Challenge.**
 
-  ---> EXERCISE: Delete all lines containing "DELETE_ME".
+1. Open `:TutorArena data` and record a macro that changes one CSV status while
+   ending at the start of the next row.
+2. Test it once, undo, then run it with a count.
+3. Inspect the macro before applying it to several lines.
+4. Break the cursor invariant deliberately, observe the failure, undo, and
+   repair the recording.
 
-  Press:  :g/DELETE_ME/d
+**Proof.** Every intended row changes once and unrelated columns remain intact.
 
-  This line should stay.
+**Recovery.** One `u` may undo one macro invocation; counted playback can require
+careful repeated undo. Git diff is the final truth.
 
-  DELETE_ME this line will be deleted
-  DELETE_ME this line will be deleted too
+- [ ] Mission clear — I design, inspect, test, and repair a macro. <!-- T2:M03 -->
 
-  This line should also stay.
+### Mission 04 — Put boundaries around regex
 
-  ---> EXERCISE: Copy all ERROR lines to end of file.
+**Situation.** The safest substitution matches exactly the payload, not the
+whole line and definitely not the whole course.
 
-  Press:  :g/ERROR/t$
+**Loadout.** `\v` enables very-magic syntax; `\V` makes almost everything
+literal; `\zs` and `\ze` set replacement boundaries; `\1` reuses captures;
+`\=` evaluates a replacement expression. Add `c` for confirmation and `e` when
+no match is acceptable.
 
-  [INFO]  System started
-  [ERROR] Connection failed
-  [INFO]  Processing data
-  [ERROR] Timeout occurred
+**Challenge.**
 
-===============================================================================
-= LESSON 5: BUFFERS (THE REAL TAB SYSTEM)                                   =
-===============================================================================
+1. Open `:TutorArena logs` and search ERROR timestamps with `\v`.
+2. Use `\zs` and `\ze` to replace only the severity word on one confirmed line.
+3. In `data.txt`, capture the name and score, then rearrange a visual selection.
+4. Repeat with `gc` confirmation and cancel at least one proposed replacement.
 
-  In nvim, "buffers" are open files. Windows are views into buffers.
-  Tabs are collections of windows. Most people overuse tabs. Use buffers.
+**Proof.** `git diff` shows only the intended fields.
 
-    :ls             list all buffers
-    :b 3            open buffer number 3
-    :bname<Tab>     tab-complete buffer name
-    :bn             next buffer
-    :bp             previous buffer
-    :bd             close buffer (delete)
-    :bw             wipe buffer (force remove)
+**Recovery.** Search first, restrict the range second, add confirmation third,
+and only then run the substitution. After reviewing the proof, restore the
+shared practice project with `:TutorArenaReset!`.
 
-  ---> EXERCISE: Practice buffer navigation.
+- [ ] Mission clear — I constrain regex changes with ranges, boundaries, and confirmation. <!-- T2:M04 -->
 
-  1. Press  :ls  to see all buffers. Note the numbers.
-  2. Press  :b  followed by a buffer number, then Enter.
-  3. Press  :bn  to go to next buffer.
-  4. Press  :bp  to go to previous buffer.
+### Boss 01 — Reversible data migration
 
-  Our <leader>fb (Snacks buffers) is the easiest way.
-  Press  <leader>fb  now and switch to another buffer.
+Start with `:TutorArenaReset!`, reopen `:TutorArena data`, then transform the
+tracked `data.txt` without a supplied keystroke recipe:
 
-===============================================================================
-= LESSON 6: JUMP LIST & CHANGE LIST                                         =
-===============================================================================
+1. Normalize `queued` to `ready`.
+2. Remove leading zeroes from scores without changing names.
+3. Collect failed rows in register `f` before editing them.
+4. Prove the result with `git diff -- data.txt` in the terminal.
+5. Undo back to the baseline, then reproduce the same result using a macro or
+   Ex command.
+6. Finish with `:TutorArenaReset!`.
 
-  Vim tracks everywhere you've been and everything you've changed.
+Gold rank requires two different correct methods and a clean Academy Git status
+after recovery.
 
-    Ctrl+o        jump back in jump list
-    Ctrl+i        jump forward in jump list
-    :jumps        show jump list
+- [ ] Mission clear — I completed a reversible, reviewed data migration. <!-- T2:B01 -->
 
-    g;            jump to previous change position
-    g,            jump to next change position
-    :changes      show change list
+---
 
-  These let you teleport through your edit history.
+## Act II — Ex as a project language
 
-  ---> EXERCISE: Walk through your movements.
+Ex commands become powerful when addresses select data and commands transform
+it. Preview first; mutate second.
 
-  1. Press  Ctrl+o  repeatedly — you'll jump back to earlier positions.
-  2. Press  Ctrl+i  to go forward again.
-  3. Press  g;  to jump to your last edit spot.
-  4. Press  g,  to go forward through changes.
+### Mission 05 — Address exactly the intended lines
 
-  (This exercise works best after you've been editing for a while —
-  come back to it after working on real code for 10 minutes)
+**Situation.** A range is a query over lines. Learn the query before the action.
 
-===============================================================================
-= LESSON 7: SUBSTITUTE WITH CAPTURE GROUPS                                  =
-===============================================================================
+**Loadout.** `.` is current line, `$` is last, `%` is the whole buffer, `'<` and
+`'>` bound the last Visual selection, marks work as `'a`, and searches can be
+addresses. A comma evaluates both addresses from the original cursor; a
+semicolon moves to the first address before resolving the second.
 
-  The substitute command can capture and rearrange text with \( \) and \1 \2.
+**Challenge.**
 
-    :s/\(pattern\)/replacement with \1/
+1. Open `logs.txt` and preview with `:1,3number`.
+2. Mark a line with `ma`, move, then print `:'a,.p`.
+3. Print from the first ERROR to the end using a search address.
+4. Compare a comma and semicolon range whose second address is relative.
 
-  ---> EXERCISE: Swap first and last name.
+**Proof.** You can state the selected line numbers before replacing `p` with a
+mutating command.
 
-  Move to each line and press:
-    :s/\(.*\) \(.*\)/\2, \1/
+- [ ] Mission clear — I use Ex addresses as deliberate selectors. <!-- T2:M05 -->
 
-  John Smith
-  Jane Doe
-  Alice Wonderland
+### Mission 06 — Compose global and normal
 
-  (press : then use ↑ to get the command back for each line,
-  or use :%s/\(.*\) \(.*\)/\2, \1/g to do all at once)
+**Situation.** `:global` chooses lines; `:normal!` runs a Normal-mode program on
+each chosen line.
 
-  ---> EXERCISE: Convert snake_case to camelCase.
+**Loadout.** `:g/pattern/p` previews matches, `:v/pattern/p` previews the inverse,
+`:g/pattern/normal! command` executes literal Normal commands, and `:g//s`
+combines selection with substitution.
 
-  Press:  :%s/_\(.\)/\U\1/g
+**Challenge.**
 
-  my_variable_name
-  user_id
-  total_count
+1. In `logs.txt`, preview ERROR lines.
+2. Prefix only ERROR lines using `:global` plus `:normal!`.
+3. Undo, then achieve the same result with a substitution.
+4. Use the inverse form to target non-INFO lines, but preview before editing.
 
-  \U = uppercase, \L = lowercase, \u = next char upper, \l = next char lower
-  \1, \2, \3 = capture groups
+**Proof.** The diff contains exactly the selected log records.
 
-===============================================================================
-= LESSON 8: DIFF MODE                                                        =
-===============================================================================
+**Recovery.** If `:normal!` drifts, the macro or command lacks a stable starting
+position. Undo and redesign it on one line.
 
-  Compare two files side by side. Shows differences highlighted.
+- [ ] Mission clear — I separate line selection from line transformation. <!-- T2:M06 -->
 
-    nvim -d file1 file2          from terminal
-    :diffthis                    in current window
-    :diffoff                     turn off diff
-    :diffupdate                  re-scan differences
-    ]c                          next difference
-    [c                          previous difference
-    do                          diff obtain (pull from other side)
-    dp                          diff put (push to other side)
+### Mission 07 — Turn search into a work queue
 
-  ---> EXERCISE: Create two buffers and diff them.
+**Situation.** Quickfix is a global list of locations; a location list belongs
+to one window. They are data structures, not merely error windows.
 
-  1. :new       (create a new empty buffer)
-  2. Type "hello world" then press Enter
-  3. Type "goodbye world"
-  4. Press  Ctrl+ww  to switch windows
-  5. :diffthis
-  6. Ctrl+ww to switch back
-  7. :diffthis
-  8. Press  ]c  and  [c  to move between diffs
-  9. Press  do  to obtain a change from the other side
+**Loadout.** Search with `<leader>fg` and send results with `<C-q>`. Navigate
+quickfix with `[q` and `]q`, inspect with `:copen` or `<leader>xQ`, and use
+`:colder` / `:cnewer` for list history. Location-list equivalents include
+`:lopen`, `:lnext`, and `<leader>xL`.
 
-===============================================================================
-= LESSON 9: NVIM TERMINAL                                                     =
-===============================================================================
+**Challenge.**
 
-  Nvim has a built-in terminal. No need to alt-tab.
+1. From the Academy root, grep `score` and send results to quickfix.
+2. Visit three files without closing the list.
+3. Run a second search, then recover the first list with `:colder`.
+4. Explain when a window-local location list would be safer.
 
-    :term             open terminal in split
-    :term python3     open terminal running python
-    :term node        open terminal running node
+**Proof.** You can move between two search result sets without repeating either
+search.
 
-  Inside terminal:
-    i               enter terminal mode (to type)
-    Ctrl+\ Ctrl+n   leave terminal mode (back to normal)
-    Esc             also leaves terminal mode
+- [ ] Mission clear — I manage quickfix and location lists as persistent queues. <!-- T2:M07 -->
 
-  You can navigate the terminal output with normal vim keys
-  AFTER pressing Ctrl+\ Ctrl+n to leave terminal mode.
-  Select text with v, yank with y.
+### Mission 08 — Apply a reviewed multi-file change
 
-  ---> EXERCISE: Run a command in terminal.
+**Situation.** `:argdo`, `:bufdo`, `:cdo`, and `:cfdo` differ in what they visit.
+The narrowest correct collection is safest.
 
-  1. :term ls -la
-  2. Press  i  to interact with the terminal if needed
-  3. Press  Ctrl+\ Ctrl+n  to leave terminal mode
-  4. Use  j/k  to scroll through output
-  5. Select some text with  v, yank with  y
-  6. Paste it elsewhere with  p
+**Loadout.** `:args` shows the argument list; `:bufdo` visits listed buffers;
+`:cdo` visits every quickfix entry; `:cfdo` visits each represented file once.
+A guarded workflow is:
 
-===============================================================================
-= LESSON 10: COMMAND-LINE WINDOW                                             =
-===============================================================================
+```vim
+:cfdo %s/old/new/gce | update
+```
 
-  Press  q:  to open a window showing your command history.
-  You can edit any previous command and press Enter to run it.
+**Challenge.**
 
-    q:            open command-line window
-    q/            open search history window
-    Ctrl+f        from command-line mode (while typing :)
+1. Grep `Rival Academy` in the disposable project and send matches to quickfix.
+2. Inspect the list and remove any file that should not change.
+3. Use `:cfdo` with confirmation to make a harmless temporary rename.
+4. Review every file with `:DiffviewOpen`, then reset the arena.
 
-  In the command-line window:
-    Edit text like any buffer
-    Press Enter on a line to execute it
-    :q to close
+**Proof.** You can explain why `:cfdo` was preferable to `:cdo` for this task.
 
-  ---> EXERCISE: Re-run a previous command.
+- [ ] Mission clear — I perform multi-file edits from a reviewed location set. <!-- T2:M08 -->
 
-  1. Press  q:  to open command history
-  2. Navigate with j/k to find ":Tutor" or any previous command
-  3. Press Enter to run it again
+### Boss 02 — Project refactor without collateral damage
 
-===============================================================================
-= LESSON 11: VIM OPTIONS TOGGLING                                            =
-===============================================================================
+In the Academy project, choose a repeated identifier across at least two files.
+Build a quickfix list, remove false positives, refactor with confirmation,
+format affected files, run what can be run, and review through Diffview.
 
-  You can toggle vim options on the fly with :set
+Constraints:
 
-    :set list!           toggle show whitespace
-    :set number!         toggle line numbers
-    :set relativenumber! toggle relative numbers
-    :set spell!          toggle spell check
-    :set wrap!           toggle line wrap
-    :set hlsearch!       toggle search highlighting
-    :set paste!          toggle paste mode (for pasting from outside)
-    :set ignorecase!     toggle case sensitivity
+- Do not use a whole-project blind substitution.
+- Do not save a file you did not intend to change.
+- End with `:TutorArenaReset!` and a clean Git status.
 
-  :set <option>?    show current value
-  :set all          show all options
+- [ ] Mission clear — I completed and reversed a verified multi-file refactor. <!-- T2:B02 -->
 
-  ---> EXERCISE: Toggle some options.
+---
 
-  1. :set number!      (line numbers disappear)
-  2. :set list!        (show tabs/spaces as characters)
-  3. :set spell!       (typos get highlighted)
-  4. :set hlsearch!    (toggle search highlights)
+## Act III — Workspace state and comparison
 
-  Make yourself a quick macro to toggle what you use most.
-  Our config already sets the important ones at startup.
+Files, buffers, windows, tabs, working directories, sessions, and lists are
+different layers. Mastery means knowing which layer you are changing.
 
-===============================================================================
-= LESSON 12: VIMSNIPPETS / FRIENDLY-SNIPPETS                                =
-===============================================================================
+### Mission 09 — Control buffers, windows, tabs, and cwd
 
-  We have friendly-snippets installed. Snippets are text templates
-  that expand with Tab.
+**Loadout.** A buffer holds text, a window displays a buffer, and a tab page
+holds a window layout. `:ls` and `<leader>fb` choose buffers; `<C-^>` returns to
+the alternate file; `<leader>-` and `<leader>|` split; `<C-h/j/k/l>` move
+between windows. `:lcd` is window-local, `:tcd` is tab-local, and `:cd` is
+global.
 
-  In INSERT mode, type a snippet trigger then press Tab.
+**Challenge.**
 
-  Common snippets:
-    for + Tab       → for loop boilerplate
-    if + Tab        → if statement
-    fun + Tab       → function
-    def + Tab       → Python function
-    class + Tab     → class definition
+1. Open three Academy files in two windows.
+2. Show the same buffer in both windows, then change one window to another
+   buffer.
+3. Create a second tab with a different layout.
+4. Set a tab-local Academy cwd and prove another tab is unaffected with `:pwd`.
 
-  ---> EXERCISE: Try snippets.
+**Proof.** You can close a window without deleting its buffer and delete a
+buffer without describing it as a tab.
 
-  1. Open a new buffer:  :new
-  2. Set filetype:  :set ft=javascript
-  3. Type  for  then press Tab
-  4. Type  if  then press Tab
-  5. Type  fun  then press Tab
+- [ ] Mission clear — I manipulate each workspace layer intentionally. <!-- T2:M09 -->
 
-  Each trigger is language-specific. Try different filetypes.
-  :set ft=python then try def, class, for
-  :set ft=lua then try for, fun, if
+### Mission 10 — Know what sessions, views, and ShaDa preserve
 
-===============================================================================
-= LESSON 13: QUICKFIX LIST (COMPILATION ERRORS / GREP RESULTS)              =
-===============================================================================
+**Situation.** No single persistence mechanism saves everything.
 
-  The quickfix list collects locations (errors, search results).
+**Loadout.** `:mksession! /tmp/rival-mastery-session.vim` records layout and
+references; `:source` restores it. `:mkview` / `:loadview` preserve a view.
+ShaDa keeps selected history, marks, jumps, and registers. None of these should
+be trusted to preserve unsaved text.
 
-    :make            run makeprg and collect errors
-    :copen           open quickfix window
-    :cclose          close quickfix window
-    :cnext           go to next item
-    :cprev           go to previous item
-    :cfirst          go to first
-    :clast           go to last
-    :cnfile          go to next file
-    :cpfile          go to previous file
-    :cdo {cmd}       run command on every item in quickfix
+**Challenge.**
 
-  Our Snacks live grep can send matches to the quickfix list.
-  Press  <leader>fg,  search, then  :copen  to see all results.
+1. Arrange two Academy windows and create a session under `/tmp`.
+2. Change layout, source the session, and list what returned.
+3. Set a mark and command-history entry, restart later, and observe ShaDa.
+4. Make an unsaved edit and explain which safety system must protect it.
 
-  ---> EXERCISE: Use quickfix with Snacks.
+**Proof.** Write one sentence distinguishing session, view, ShaDa, undo, and
+Git.
 
-  1. Press  <leader>fg   (live grep)
-  2. Type  "LESSON"  and press Ctrl-Q to send the matches
-  3. Press  :copen  if the quickfix list is not already visible
-  4. Press  j/k  to move, Enter to jump
-  5. Press  :cclose  or  q  to close
+- [ ] Mission clear — I choose the correct persistence layer. <!-- T2:M10 -->
 
-===============================================================================
-= LESSON 14: GITSIGNS (GIT INTEGRATION INLINE)                               =
-===============================================================================
+### Mission 11 — Resolve differences directionally
 
-  Gitsigns shows git status right in the gutter and lets you
-  navigate and stage hunks without leaving nvim.
+**Situation.** In native diff, `do` obtains from the other window and `dp` puts
+to the other window. Direction depends on the active window.
 
-    ]c              next hunk
-    [c              previous hunk
-    <leader>hs      stage hunk
-    <leader>hr      reset hunk
-    <leader>hp      preview hunk
-    <leader>hb      blame current line (shows in a float)
-    <leader>hd      diff current file against index
+**Challenge.**
 
-  The gutter shows:
-    +  added lines
-    ~  modified lines
-    _  deleted lines
+1. Open `:TutorArena git` and make a small unsaved edit.
+2. Create a vertical scratch window containing a different version.
+3. Run `:diffthis` in both windows.
+4. Navigate with `[c` and `]c`; obtain one hunk and put another.
+5. Exit with `:diffoff!` without writing the scratch buffer.
 
-  Hover on a line and wait — git blame appears automatically.
+**Proof.** Before pressing `do` or `dp`, you can name the source and destination
+windows.
 
-  ---> EXERCISE: Try gitsigns on a git repo.
+**Transfer.** Compare Git states with `<leader>hd` and repository changes with
+`<leader>gd`; Fugitive's `:Gdiff` is not installed here.
 
-  1. Open any file in a git repo (e.g. a file in ~/.config/nvim/)
-  2. Make an edit (add a blank line or change something)
-  3. You'll see  ~  appear in the gutter
-  4. Press  ]c  to jump to your hunk
-  5. Press  <leader>hp  to preview the diff
-  6. Press  <leader>hs  to stage the hunk
-  7. Hover on a line and wait for blame
+- [ ] Mission clear — I resolve diffs without guessing their direction. <!-- T2:M11 -->
 
-===============================================================================
-= LESSON 15: TODO-COMMENTS (FIND ALL YOUR FIXMES)                            =
-===============================================================================
-
-  Highlights TODO, FIXME, HACK, NOTE, WARNING in your code
-  and lets you list them all with one key.
+### Mission 12 — Feed compiler output into quickfix
 
-    <leader>xt    open todo list in Trouble window
-
-  Colors:
-    TODO      blue
-    FIXME     red
-    HACK      orange
-    NOTE      yellow
-    WARNING   red
-
-  ---> EXERCISE: Find all TODOs and FIXMEs.
-
-  1. Press  <leader>xt  to open the todo list
-  2. Navigate with j/k
-  3. Press Enter to jump to a todo
-  4. Press q to close
-
-  Try it now — there are TODOs and FIXMEs in our config files:
-
-===============================================================================
-= LESSON 16: KEY MAPPING (HOW OUR SETUP WORKS)                              =
-===============================================================================
-
-  You've been using our keymaps. Here's how they work so you
-  can make your own:
-
-    vim.keymap.set("n", "<leader>ff", function() Snacks.picker.files() end)
-
-    Mode:    "n" = normal, "i" = insert, "v" = visual, "x" = select
-    Key:     <leader> = Space, <C- = Ctrl, <M- = Alt, <S- = Shift
-    Action:  what happens (can be a string or Lua function)
-
-  ---> EXERCISE: Create your own mapping.
-
-  1. Press  :  then type:
-     :lua vim.keymap.set("n", "<leader>hw", '<cmd>echo "hello world"<CR>')
-  2. Press Enter
-  3. Press  Space h w  → you'll see "hello world"
-
-  This only lasts for this session. To make it permanent,
-  add it to a plugin file in ~/.config/nvim/lua/plugins/
-
-===============================================================================
-= LESSON 17: ADVANCED WORKFLOWS                                             =
-===============================================================================
-
-  --- Quick substitute across a project ---
-    <leader>fg         → search for pattern
-    :copen             → open quickfix list
-    :cdo s/old/new/gc  → replace in ALL files in quickfix
-    :cdo update        → save all changed files
-
-  --- Compare git versions ---
-    nvim -d file.py          diff two versions
-    :Gdiff or :DiffviewOpen  (if plugins installed)
-
-  --- Open a file at a specific line ---
-    nvim file.py:42          from terminal
-
-  --- Jump to last position on file open ---
-    '`"` in viminfo restores cursor. Our config should handle this.
-    If not, add to init.lua:
-      vim.api.nvim_create_autocmd("BufReadPost", {
-        callback = function()
-          local mark = vim.api.nvim_buf_get_mark(0, '"')
-          if mark[1] > 1 and mark[1] <= vim.fn.line("$") then
-            vim.fn.cursor(mark[1], mark[2])
-          end
-        end,
-      })
-
-  --- Run formatter on save ---
-  Add to lsp.lua:
-    vim.api.nvim_create_autocmd("LspAttach", {
-      group = vim.api.nvim_create_augroup("lsp-format", { clear = true }),
-      callback = function(args)
-        vim.api.nvim_create_autocmd("BufWritePre", {
-          buffer = args.buf,
-          callback = function()
-            vim.lsp.buf.format({ async = false })
-          end,
-        })
-      end,
-    })
-
-===============================================================================
-= TIER 4: THINGS TO LEARN WHEN YOU'RE COMFORTABLE                           =
-===============================================================================
-
-  Once you've used vim daily for a month, look into:
-
-    :help user-manual     read the actual vim manual
-    :help key-notation    understand key syntax
-    :help motion.txt      all motion commands
-    :help object.txt      all text objects
-    :help registers       register deep dive
-    :help quickfix        quickfix full docs
-    :help diff            diff mode details
-
-  Plugins you might want later:
-    harpoon           quick file switching
-    snacks.nvim       dashboard, picker, notifier
-    diffview.nvim     git diff viewer
-    gitsigns.nvim     git blame/signs inline
-    neotest           test runner integration
-    trouble.nvim      diagnostics list
-
-===============================================================================
-= FINAL WORDS                                                                =
-===============================================================================
-
-  You now know more than most vim users. The real skill isn't
-  knowing the commands — it's having them in your fingers.
-
-  The goal: you're editing code and you don't *think* about the keys.
-  You think about the code. The keys happen automatically.
-
-  That takes time. A few weeks of daily use. But every time you
-  use a new technique from this tutor, it gets faster.
-
-  When you're ready, the vim built-in help is your next teacher.
-  :help is a rabbit hole. Dive in.
-
-  ~   :Tutor2    to reopen this
-  ~   :Tutor2Reset  to reset exercises
-  ~   :Tutor1    to go back to basics
+**Situation.** `:make` runs `makeprg` and parses output using `errorformat`.
+This is the native bridge from a tool's text output to navigable locations.
+
+**Challenge.**
+
+1. Open `academy.py` and inspect `:setlocal makeprg? errorformat?`.
+2. Install a buffer-local syntax-check pipeline. The first option runs Python;
+   the second parses its multiline location:
+
+   ```vim
+   :lua vim.bo.makeprg = "python3 -m py_compile %"
+   :lua vim.bo.errorformat = [=[%E  File "%f"\, line %l,%C    %m,%Z%p^,%C%m]=]
+   ```
+
+3. Add a deliberate syntax error, then run `:write | make`. Use `:copen` and
+   `:cfirst` or `]q` to reach the exact source line.
+4. Undo, run `:write | make` again, and confirm the new quickfix list is empty.
+5. Restore both local options with `:setlocal makeprg< errorformat<`.
+
+**Proof.** You moved from external output to the exact source location without
+copying a line number.
+
+**Recovery.** The configured `<leader>r` runner remains the normal run path;
+this mission teaches the native mechanism beneath many build workflows.
+
+- [ ] Mission clear — I can turn tool output into navigable editor data. <!-- T2:M12 -->
+
+### Boss 03 — Restore an investigation workspace
+
+Build an Academy investigation containing:
+
+- two source windows and one quickfix or Trouble view;
+- a tab-local Academy working directory;
+- one unsaved change protected by undo or Git;
+- a diff view;
+- a session file under `/tmp`.
+
+Close the layout, restore it, identify what did not return, and recover that
+state using the correct mechanism. Finish without writing scratch data.
+
+- [ ] Mission clear — I restored a complex workspace and explained every layer. <!-- T2:B03 -->
+
+---
+
+## Act IV — Lua configuration craft
+
+These missions inspect the real configuration but make experimental mutations
+only in memory or in the disposable Academy. Do not paste experiments into the
+config until you can explain their lifetime and scope.
+
+### Mission 13 — Trace the module graph
+
+**Loadout.** `init.lua` calls `require`; Lua caches returned modules in
+`package.loaded`; relative organization lives under `lua/`. Lazy plugin specs
+describe installation and loading, while `lua/config/` owns core behavior.
+
+**Challenge.**
+
+1. Use `<leader>fc` to open `init.lua` read-only.
+2. Follow `require("config.tutor")` to this engine and one plugin import to its
+   spec.
+3. Inspect `:lua print(vim.inspect(package.loaded["config.tutor"]))`.
+4. Find where `<leader>r` is defined and where its implementation lives.
+
+**Proof.** Draw the path from startup file to module to user command or mapping.
+
+**Recovery.** Do not clear `package.loaded` for live config modules during this
+exercise; restarting is the clean reload boundary.
+
+- [ ] Mission clear — I can trace ownership through the Lua module graph. <!-- T2:M13 -->
+
+### Mission 14 — Inspect option and mapping provenance
+
+**Loadout.** Options can be global, local, or global-local. `:set option?` reads
+effective state; `:setlocal` changes only the current buffer/window when
+supported; `:verbose set option?` and `:verbose nmap key` reveal the last
+setter. `:maparg()` returns structured mapping data.
+
+**Challenge.**
+
+1. In Tutor2 and an Academy code window, compare `:setlocal wrap? spell?`.
+2. Run `:verbose nmap <leader>tc` inside and outside Tutor2.
+3. In a buffer with an LSP, inspect the full mapping record:
+
+   ```vim
+   :lua print(vim.inspect(vim.fn.maparg("gd", "n", false, true)))
+   ```
+
+4. Explain why one mapping is buffer-local and another is global.
+
+**Proof.** You can identify what set a surprising value without searching the
+entire config first.
+
+- [ ] Mission clear — I diagnose scope and provenance before editing configuration. <!-- T2:M14 -->
+
+### Mission 15 — Build disposable maps and commands
+
+**Loadout.** `vim.keymap.set(mode, lhs, rhs, opts)` should usually include a
+description and intentional scope. User commands can define `nargs`, `bang`,
+`range`, and completion.
+
+**Challenge.**
+
+1. In `academy.lua`, create a buffer-local `<leader>mx` mapping in memory that
+   prints the current file name.
+2. Inspect it with `:verbose nmap <leader>mx`.
+3. Create a buffer-local `:MasteryCount` command that reports the line count.
+4. Delete both and prove `:MasteryCount` no longer exists in that buffer.
+
+**Hint card—open only after trying.** Run these from `academy.lua`:
+
+```vim
+:lua vim.keymap.set("n", "<leader>mx", function() print(vim.api.nvim_buf_get_name(0)) end, { buffer = 0, desc = "Print current file" })
+:lua vim.api.nvim_buf_create_user_command(0, "MasteryCount", function() print(vim.api.nvim_buf_line_count(0)) end, { desc = "Count current buffer lines" })
+:lua vim.keymap.del("n", "<leader>mx", { buffer = 0 })
+:lua vim.api.nvim_buf_del_user_command(0, "MasteryCount")
+```
+
+**Proof.** The feature works only where intended and leaves no permanent config
+change.
+
+**Transfer.** Permanent core mappings belong in `lua/config/keymaps.lua`;
+plugin-owned mappings belong with that plugin's spec.
+
+- [ ] Mission clear — I create scoped, discoverable, removable editor commands. <!-- T2:M15 -->
+
+### Mission 16 — Own the autocmd lifecycle
+
+**Situation.** Autocommands need a named augroup, a narrow event/pattern or
+buffer, and a cleanup story.
+
+**Challenge.**
+
+1. Create an augroup named `MasteryLab` with `clear = true`.
+2. Add a buffer-local `BufWritePost` callback for `academy.lua` that sends a
+   harmless notification.
+3. Inspect it with `:autocmd MasteryLab` and trigger it once.
+4. Delete the group and prove the callback no longer fires.
+
+**Hint card—open only after trying.** In `academy.lua`, the complete disposable
+lifecycle is:
+
+```vim
+:lua local g = vim.api.nvim_create_augroup("MasteryLab", { clear = true }); vim.api.nvim_create_autocmd("BufWritePost", { group = g, buffer = 0, callback = function() vim.notify("MasteryLab wrote " .. vim.fn.expand("%:t")) end })
+:autocmd MasteryLab
+:write
+:lua vim.api.nvim_del_augroup_by_name("MasteryLab")
+:write
+```
+
+The first write must notify; the second must stay silent.
+
+**Proof.** Recreating the setup does not duplicate callbacks.
+
+**Recovery.** If notifications repeat, clear the group by ID or name; do not
+stack another autocmd to hide the symptom.
+
+- [ ] Mission clear — I build autocmds that are scoped, idempotent, and removable. <!-- T2:M16 -->
+
+### Boss 04 — Ship an in-memory mini feature
+
+In an Academy Lua buffer, build a temporary feature that:
+
+1. creates a buffer-local command with a description;
+2. creates a key that calls it;
+3. observes one buffer event through a named augroup;
+4. reports structured state through `vim.notify`;
+5. cleans up the command, mapping, and augroup.
+
+Use `:verbose` and `:autocmd` as proof. Restart Neovim and verify nothing
+persisted.
+
+- [ ] Mission clear — I built, inspected, and removed a scoped Lua feature. <!-- T2:B04 -->
+
+---
+
+## Act V — Plugin reliability and syntax intelligence
+
+Healthy lazy loading means most plugins are absent until a feature needs them.
+Reliability comes from understanding triggers, lockfiles, health, and evidence.
+
+### Mission 17 — Read lazy loading correctly
+
+**Situation.** `5/40 loaded` on the dashboard means five plugins were needed at
+startup, not that thirty-five failed to install.
+
+**Loadout.** A spec can load on an event, command, key, or filetype. `:Lazy`
+shows installed/loaded state; `:Lazy profile` shows timing; opening a language
+file or invoking a key loads its consumers.
+
+**Challenge.**
+
+1. Start on the dashboard and record the loaded count.
+2. Open Tutor2, an Academy Python file, Diffview, and DAP one at a time.
+3. Observe which plugins appear and why.
+4. Identify one plugin that should remain unloaded in a normal writing session.
+
+**Proof.** Explain why forcing all plugins to startup would make the editor
+worse, not healthier.
+
+- [ ] Mission clear — I interpret lazy state through triggers rather than totals. <!-- T2:M17 -->
+
+### Mission 18 — Treat the lockfile as a rollback contract
+
+**Loadout.** `lazy-lock.json` pins plugin commits. `:Lazy log` shows upstream
+history, `:Lazy update` deliberately advances versions and the lockfile, and
+`:Lazy restore` installs whatever the *current* lockfile pins. Therefore a real
+rollback is two steps: restore `lazy-lock.json` from Git or a known-good commit,
+then run `:Lazy restore`. `:Lazy sync` reconciles install/update/cleanup.
+
+**Challenge.**
+
+1. Inspect the lockfile and the current Git status without updating.
+2. Open `:Lazy log` for one plugin and identify what an update would change.
+3. Write a safe update protocol: clean tree, update, health, verified smoke,
+   diff, then commit—or restore the old lockfile and run `:Lazy restore`.
+4. Explain why deleting the lockfile is not a first-line repair.
+
+**Proof.** You can name the exact rollback path before running an update.
+
+- [ ] Mission clear — I can update plugins without surrendering reproducibility. <!-- T2:M18 -->
+
+### Mission 19 — Inspect Treesitter instead of assuming
+
+**Loadout.** `:Inspect` reports highlight information and `:InspectTree` shows
+the syntax tree. This config uses expression folds, so `zc` / `zo` operate
+syntax folds; manual `zf` / `zd` are not the normal workflow. Text objects
+include `if/af`, `ic/ac`, and `ia/aa` where the parser supports them.
+
+**Challenge.**
+
+1. Open `academy.py` and inspect a function node.
+2. Grow selection with `<C-Space>` and shrink with Backspace.
+3. Move with `[f` / `]f` and swap parameters with `<leader>cp` or
+   `<leader>cn` where applicable.
+4. Close and reopen a syntax fold.
+
+**Proof.** You can distinguish an LSP symbol, a Treesitter node, and a text
+object mapping.
+
+- [ ] Mission clear — I verify syntax structure and use it as an editing target. <!-- T2:M19 -->
+
+### Mission 20 — Triage a plugin failure from evidence
+
+**Loadout.** Start with `<leader>nh`, `:messages`, `:checkhealth`,
+`:Lazy health`, the plugin's local logs, and `:verbose` provenance. A clean
+comparison uses `nvim --clean`; a config smoke test uses headless mode.
+
+**Challenge.**
+
+1. Choose one harmless health warning and identify its owning feature.
+2. Determine whether it is required, optional, or irrelevant to your workflow.
+3. Compare behavior under `nvim --clean` and this config.
+4. State the smallest spec/module that could cause the difference.
+
+**Proof.** Produce a five-line incident note: symptom, reproduction, evidence,
+owner, next test.
+
+**Recovery.** Random reinstalls destroy evidence. Do not use them as diagnosis.
+
+- [ ] Mission clear — I reduce plugin failures to a minimal, evidence-backed owner. <!-- T2:M20 -->
+
+### Boss 05 — Reliability incident
+
+Run a complete non-mutating reliability audit:
+
+1. `:Lazy health` and `:checkhealth`;
+2. notification history and `:messages`;
+3. one `:verbose` option or mapping trace;
+4. the verified headless smoke command from Preflight in a terminal;
+5. a written classification of each warning as actionable or optional.
+
+Do not update, delete caches, or reinstall anything. Gold rank requires a
+minimal reproduction plan for one actionable issue.
+
+- [ ] Mission clear — I completed a non-destructive reliability investigation. <!-- T2:B05 -->
+
+---
+
+## Act VI — Language intelligence and debugging
+
+An IDE feature works only when its full chain works: filetype, project root,
+executable, server or adapter configuration, attached client, and capability.
+
+### Mission 21 — Trace the LSP attachment chain
+
+**Challenge.**
+
+1. Open `:TutorArena lsp`.
+2. Check `:set filetype?`, `:pwd`, and the nearest Git root.
+3. Inspect `:LspInfo` and list clients with
+   `:lua print(vim.inspect(vim.lsp.get_clients({bufnr=0})))`.
+4. Identify Pyright's role, Ruff's role, and none-ls's role.
+5. Confirm the executable path through Mason or `:echo exepath("pyright-langserver")`.
+
+**Proof.** Starting from a missing `gd`, you can test every link in order
+without reinstalling first.
+
+- [ ] Mission clear — I can trace an LSP feature from buffer to capability. <!-- T2:M21 -->
+
+### Mission 22 — Prefer semantic refactors to textual guesses
+
+**Loadout.** `gd`, `grr`, `gri`, `gy`, and `K` ask the attached server about
+code meaning. `<leader>cr` requests rename; `<leader>ca` requests code actions;
+`<leader>cS` searches workspace symbols.
+
+**Challenge.**
+
+1. Open `academy.py` and navigate from a call to its definition and back with
+   `<C-o>`.
+2. Inspect references before renaming `mission_report`.
+3. Rename semantically, then review every workspace edit with Git diff.
+4. Undo or reset, and compare this with a textual substitution.
+
+**Proof.** Comments or unrelated strings are not changed unless the server
+intentionally included them.
+
+- [ ] Mission clear — I select semantic refactoring when code meaning matters. <!-- T2:M22 -->
+
+### Mission 23 — Enforce one owner per operation
+
+**Situation.** Multiple clients can attach without all of them owning
+formatting. This config centralizes selection so Pyright, Ruff, none-ls, and
+other servers do not race.
+
+**Challenge.**
+
+1. Run `:TutorArenaReset!`, open `:TutorArena format`, and inspect clients.
+2. Run `<leader>cf` once; observe isort then Black behavior.
+3. Run `:FormatInfo`. Toggle the global state twice with `<leader>uf`, checking
+   after each change so its original value is restored.
+4. Toggle the buffer state once with `<leader>uF`, inspect it, then restore
+   inheritance with `:lua vim.b.autoformat = nil`.
+5. Open `diagnostics.py` and identify each diagnostic source in a float.
+6. Explain why adding another `BufWritePre vim.lsp.buf.format` autocmd would be
+   harmful.
+
+**Proof.** One explicit formatting action produces a stable result and a second
+run makes no diff.
+
+**Recovery.** Finish with `:TutorArenaReset!` and `:FormatInfo`; the project is
+clean and format-on-save matches the state you recorded.
+
+- [ ] Mission clear — I can identify and preserve formatting and diagnostic ownership. <!-- T2:M23 -->
+
+### Mission 24 — Debug state, not just lines
+
+**Loadout.** `<leader>db` toggles a breakpoint, `<leader>dB` adds a condition,
+`F5` continues, `F10` steps over, `F11` steps in, `F12` steps out.
+`<leader>du` toggles UI, `<leader>dw` inspects, `<leader>dr` opens the REPL, and
+`<leader>dt` terminates.
+
+**Challenge.**
+
+1. Run `:TutorArenaReset!`, open `:TutorArena debug`, and predict the output.
+2. Break inside the loop and inspect `score` and `total`.
+3. Use a conditional breakpoint that stops on one score.
+4. Prove why subtraction causes the failed result.
+5. Fix, rerun, terminate cleanly, then use `:TutorArenaReset!`.
+
+**Proof.** Your explanation cites observed variable state, not only the changed
+operator.
+
+- [ ] Mission clear — I use the debugger to test a causal hypothesis. <!-- T2:M24 -->
+
+### Boss 06 — From report to proof
+
+Run `:TutorArenaReset!`, then open `:TutorArena final`. Without a supplied fix:
+
+1. reproduce the behavior with `<leader>r`;
+2. navigate definitions and references semantically;
+3. inspect diagnostics and TODOs;
+4. form a hypothesis about the qualification boundary;
+5. prove it in DAP;
+6. implement the smallest fix;
+7. format, rerun, and review the Git diff.
+
+Expected qualifying missions at a minimum of 100 should include `Foundry` and
+`Shipwright`. Reset with `:TutorArenaReset!` only after you can explain the bug.
+
+- [ ] Mission clear — I moved from symptom through evidence to a verified fix. <!-- T2:B06 -->
+
+---
+
+## Act VII — Automation, Git, performance, and shipping
+
+The final act makes your workflow reproducible outside a single editing
+session.
+
+### Mission 25 — Understand the runner and asynchronous jobs
+
+**Loadout.** `<leader>r` / `:RunCurrent` runs the current language or project,
+`<leader>R` / `:RunLast` repeats it, and `:RunStop` terminates it. The config's
+runner uses `vim.fn.jobstart(..., { term = true, on_exit = ... })`. Its terminal
+buffer streams output without freezing Neovim, and exit-time UI work is
+scheduled before the notification.
+
+**Challenge.**
+
+1. Run `academy.py`, then `academy.lua` or `academy.js`.
+2. Repeat the last command without reopening its configuration.
+3. Open `:TutorArena shell`, insert `sleep 10` before `printf`, save, run it,
+   and stop it with `:RunStop`; finish with `:TutorArenaReset!`.
+4. Read `lua/config/runner.lua` and trace builder selection, the terminal buffer,
+   the job ID, and `on_exit`.
+5. Explain why `on_exit` uses `vim.schedule` before changing editor state or
+   notifying.
+
+**Proof.** You can distinguish process start, streamed output, exit code, and
+editor notification.
+
+- [ ] Mission clear — I can operate and reason about an asynchronous runner. <!-- T2:M25 -->
+
+### Mission 26 — Control the Git index by hunk
+
+**Situation.** Git has three pictures: HEAD, index, and working tree. A hunk
+operation moves only part of a picture.
+
+**Challenge.**
+
+1. Run `:TutorArenaReset!`, open `:TutorArena git`, and make two separate edits.
+2. Navigate with `[c` / `]c` and preview with `<leader>hp`.
+3. Stage one hunk with `<leader>hs`; inspect `<leader>gs` or terminal
+   `git diff --cached`.
+4. Undo staging with `<leader>hu` and review with `<leader>gd`.
+5. Use `<leader>hb` for one-line blame and `<leader>hB` only when you want the
+   persistent toggle.
+
+**Proof.** You can show a change in the index while another remains only in the
+working tree. Finish with `:TutorArenaReset!`.
+
+- [ ] Mission clear — I review and move Git state at hunk granularity. <!-- T2:M26 -->
+
+### Mission 27 — Measure startup before optimizing it
+
+**Loadout.** The dashboard loaded count measures demand, not health.
+`:Lazy profile` shows plugin timing; terminal
+`nvim --startuptime /tmp/nvim-startup.log` records startup phases; big-file
+handling intentionally reduces expensive features.
+
+**Challenge.**
+
+1. Capture one startup log and identify the three largest entries.
+2. Compare a dashboard start with opening a Python file.
+3. Determine whether a slow item is startup-critical or lazily triggered.
+4. State one proposed optimization and the measurement that would validate it.
+
+**Proof.** Do not change the config unless the measurement predicts a meaningful
+user-visible improvement.
+
+- [ ] Mission clear — I optimize from measurements rather than plugin counts. <!-- T2:M27 -->
+
+### Mission 28 — Reproduce editor behavior in isolation
+
+**Loadout.** `nvim --clean` skips user configuration. `-u path` chooses a
+specific init file. `--headless` enables smoke tests without a UI.
+`NVIM_APPNAME` creates a complete profile: it changes config, data, state, and
+cache names. That profile needs its own config directory and normally its own
+plugin installation. A new app name plus only `-u ~/.config/nvim/init.lua`
+does not put this config's `lua/` modules on `runtimepath`.
+
+**Challenge.**
+
+1. Compare `nvim --clean` with normal Neovim.
+2. Run the verified smoke command from Preflight and read both its output and
+   exit status.
+3. Isolate only disposable state and cache while reusing the installed config
+   and plugins:
+
+   ```sh
+   sandbox="$(mktemp -d)"
+   XDG_STATE_HOME="$sandbox/state" XDG_CACHE_HOME="$sandbox/cache" \
+     nvim --headless -u ~/.config/nvim/init.lua \
+     '+lua vim.defer_fn(function() local ok = vim.v.errmsg == "" and vim.fn.exists(":Tutor2") == 2; vim.cmd(ok and "qa" or "cquit 1") end, 1000)'
+   ```
+
+4. Explain why this keeps production state/cache untouched but still uses the
+   existing plugin data directory.
+5. Design a full `NVIM_APPNAME` installation on paper. Do not run it unless you
+   intend to copy a config and possibly download a separate plugin set.
+
+**Proof.** You can reproduce whether a symptom belongs to Neovim, this config,
+a plugin, or a project.
+
+- [ ] Mission clear — I can build a clean, repeatable editor experiment. <!-- T2:M28 -->
+
+### Boss 07 — Release drill
+
+Start with `:TutorArenaReset!`. Using only the disposable Academy repository:
+
+1. make a small code change;
+2. format it through the configured owner;
+3. run it and capture success;
+4. inspect diagnostics;
+5. stage only the intended hunk;
+6. review working-tree and staged diffs separately;
+7. run the verified headless config smoke test;
+8. write a commit message, but committing is optional and pushing is forbidden
+   for this drill.
+
+Finish with a clean reset.
+
+- [ ] Mission clear — I completed a reproducible editor-to-release drill. <!-- T2:B07 -->
+
+---
+
+## Final trial
+
+### Final Boss — Operate without the script
+
+Choose a real, small issue in a disposable project or fork. Complete the loop
+without following a numbered keystroke recipe:
+
+1. write a reproduction and expected result;
+2. discover relevant files with pickers and quickfix;
+3. navigate code semantically;
+4. inspect diagnostics and attached clients;
+5. form and test a hypothesis with logs or DAP;
+6. make the smallest coherent edit;
+7. format, run, and check diagnostics;
+8. review hunks, index, and final diff;
+9. run the verified headless smoke check;
+10. write a short proof: symptom, cause, change, verification, residual risk.
+
+Scoring:
+
+- Bronze: the change works.
+- Silver: the diff is minimal and the proof is reproducible.
+- Gold: you can reset, reproduce the issue, and solve it again without this
+  page.
+
+- [ ] Mission clear — I independently shipped an evidence-backed change. <!-- T2:FINAL -->
+
+---
+
+## Replayable Mastery circuits
+
+`:Tutor2Daily` chooses from circuits unlocked by mission progress. Keep them
+short: ten to twenty minutes. Clear a circuit only after every item is done.
+
+### Circuit A — Precision
+
+1. Use a named register and the black-hole register.
+2. Perform one bounded confirmed substitution.
+3. Record and test a macro on two rows.
+4. Inspect the resulting diff, then undo it.
+
+- [ ] Daily clear — Precision circuit complete. <!-- T2:DA -->
+
+### Circuit B — Ex queue
+
+1. Build a quickfix list from project grep.
+2. Move between two list histories.
+3. Preview an Ex range.
+4. Apply one confirmed `:cfdo` edit and reset it.
+
+- [ ] Daily clear — Ex queue circuit complete. <!-- T2:DB -->
+
+### Circuit C — Workspace
+
+1. Arrange two buffers in two windows.
+2. Set and verify a tab-local cwd.
+3. Navigate one diff hunk directionally.
+4. Restore a session or explain what it cannot preserve.
+
+- [ ] Daily clear — Workspace circuit complete. <!-- T2:DC -->
+
+### Circuit D — Lua craft
+
+1. Trace one mapping with `:verbose`.
+2. Create one buffer-local temporary mapping.
+3. Create and trigger one named augroup.
+4. Remove both and prove cleanup.
+
+- [ ] Daily clear — Lua craft circuit complete. <!-- T2:DD -->
+
+### Circuit E — Reliability
+
+1. Read notification history and `:messages`.
+2. Inspect Lazy profile without updating.
+3. Run one focused health check.
+4. Classify every warning you saw.
+
+- [ ] Daily clear — Reliability circuit complete. <!-- T2:DE -->
+
+### Circuit F — Code intelligence
+
+1. Trace attached LSP clients.
+2. Navigate definition and references.
+3. Inspect a diagnostic source.
+4. Break, step, inspect, and terminate one debug session.
+5. Restore any changed Academy file.
+
+- [ ] Daily clear — Intelligence circuit complete. <!-- T2:DF -->
+
+### Circuit G — Ship
+
+1. Reproduce a small issue.
+2. Make and format one minimal fix.
+3. Run and inspect diagnostics.
+4. Stage one hunk, review it, then reset.
+5. Run the verified headless config smoke check.
+
+- [ ] Daily clear — Shipping circuit complete. <!-- T2:DG -->
+
+---
+
+## Twenty-eight-day Mastery route
+
+Use this month-two route if a campaign map feels too open-ended. Most days ask
+for one deep checkpoint or two closely related drills, followed by retrieval.
+
+| Day | Work |
+| --- | --- |
+| 1 | Mission 01 |
+| 2 | Mission 02 |
+| 3 | Mission 03 |
+| 4 | Mission 04, then Circuit A |
+| 5 | Boss 01 |
+| 6 | Missions 05–06 |
+| 7 | Missions 07–08, then Circuit B |
+| 8 | Boss 02 |
+| 9 | Missions 09–10 |
+| 10 | Missions 11–12, then Circuit C |
+| 11 | Boss 03 |
+| 12 | Missions 13–14 |
+| 13 | Missions 15–16, then Circuit D |
+| 14 | Boss 04 |
+| 15 | Missions 17–18 |
+| 16 | Missions 19–20, then Circuit E |
+| 17 | Boss 05 |
+| 18 | Missions 21–22 |
+| 19 | Missions 23–24, then Circuit F |
+| 20 | Boss 06 |
+| 21 | Mission 25 |
+| 22 | Mission 26 |
+| 23 | Mission 27 |
+| 24 | Mission 28 |
+| 25 | Boss 07, then Circuit G |
+| 26 | Final Boss: reproduce and plan |
+| 27 | Final Boss: fix and verify |
+| 28 | Reset, repeat the Final Boss, and graduate |
+
+Do not compress the route merely to finish sooner. Sleep and retrieval are part
+of learning. If yesterday's technique is not available without looking, replay
+its circuit before adding more.
+
+## Mastery field manual
+
+### Precision editing
+
+| Goal | Tool |
+| --- | --- |
+| Preserve yank across deletes | `"0` |
+| Delete without changing paste | `"_d{motion}` |
+| Append to named register | `"A{operator}` |
+| Inspect registers | `:registers` |
+| Record / run / repeat macro | `qa...q` / `@a` / `@@` |
+| Inspect undo branches | `:undolist` / `<leader>fu` |
+| Previous / next change | `g;` / `g,` |
+| Back / forward jump | `<C-o>` / `<C-i>` |
+| Treesitter function object | `if` / `af` |
+| Syntax selection grow / shrink | `<C-Space>` / Backspace |
+
+### Project queues and workspace
+
+| Goal | Tool |
+| --- | --- |
+| Grep project | `<leader>fg` |
+| Send picker results to quickfix | `<C-q>` |
+| Previous / next quickfix | `[q` / `]q` |
+| Quickfix through Trouble | `<leader>xQ` |
+| Location list through Trouble | `<leader>xL` |
+| Previous quickfix history | `:colder` |
+| File-once quickfix command | `:cfdo command` |
+| Buffer picker | `<leader>fb` |
+| Split below / right | `<leader>-` / `<leader>\|` |
+| Window movement | `<C-h/j/k/l>` |
+| Tab-local cwd | `:tcd path` |
+
+### Code intelligence
+
+| Goal | Key |
+| --- | --- |
+| Definition / declaration | `gd` / `gD` |
+| References / implementation | `grr` / `gri` |
+| Type definition / hover | `gy` / `K` |
+| Rename / action | `<leader>cr` / `<leader>ca` |
+| Workspace symbols | `<leader>cS` |
+| Previous / next error | `[e` / `]e` |
+| Workspace / buffer diagnostics | `<leader>xx` / `<leader>xX` |
+| Format now | `<leader>cf` |
+| Toggle format globally / buffer | `<leader>uf` / `<leader>uF` |
+| Code outline | `<leader>co` |
+
+### Debug, run, and Git
+
+| Goal | Key |
+| --- | --- |
+| Run / rerun / stop | `<leader>r` / `<leader>R` / `:RunStop` |
+| Breakpoint / conditional | `<leader>db` / `<leader>dB` |
+| Continue / over / in / out | `F5` / `F10` / `F11` / `F12` |
+| DAP UI / hover / REPL / stop | `<leader>du` / `dw` / `dr` / `dt` |
+| Previous / next Git hunk | `[c` / `]c` |
+| Stage / reset / undo-stage hunk | `<leader>hs` / `hr` / `hu` |
+| Preview hunk | `<leader>hp` |
+| One-line / toggled blame | `<leader>hb` / `<leader>hB` |
+| Diff working changes | `<leader>gd` |
+| File history | `<leader>gH` |
+
+### Diagnostic ladder
+
+When something fails, climb this ladder in order:
+
+1. Read the exact notification; open `<leader>nh` and `:messages`.
+2. Confirm buffer state: `:set filetype?`, `:pwd`, modified flag, executable.
+3. Confirm ownership: `:verbose`, `:LspInfo`, attached clients, Lazy state.
+4. Reproduce with the smallest file and exact steps.
+5. Compare with `nvim --clean` or a headless config launch.
+6. Change one variable.
+7. Retest and record the result.
+
+### Recovery ladder
+
+Use the narrowest recovery:
+
+1. `<Esc>` returns to Normal mode; terminal mode uses `<Esc><Esc>`.
+2. `u` / `<C-r>` recover local edits.
+3. A named register or persistent undo recovers prior text/state.
+4. Gitsigns resets one hunk; Git restores tracked files.
+5. `:TutorArenaReset!` restores the disposable Academy baseline.
+6. After an update, restore the old `lazy-lock.json` from Git or a known-good
+   commit, then run `:Lazy restore` to reinstall those pinned commits.
+7. A Git revert or known-good commit handles shared history.
+
+Never jump to cache deletion, plugin reinstall, or force reset while a narrower
+recovery still exists.
+
+## Graduation
+
+Tutor1 plus Tutor2 can make you substantially better at Neovim and at moving
+through a professional coding workflow. It cannot replace building software,
+reading code, learning a language, testing ideas, and receiving review.
+
+The graduation habit is simple:
+
+1. practice for twenty to thirty focused minutes;
+2. close the tutor;
+3. use one technique in a real project;
+4. write down where it helped or failed;
+5. replay the matching circuit tomorrow.
+
+When the keys disappear from conscious thought and your attention stays on the
+problem, the course has done its job.

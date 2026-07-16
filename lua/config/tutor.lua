@@ -4,8 +4,11 @@ local config_dir = vim.fn.stdpath("config")
 local state_dir = vim.fn.stdpath("state") .. "/rival-academy"
 local template_path = config_dir .. "/TUTOR.md"
 local tutor_path = state_dir .. "/TUTOR.md"
+local mastery_template_path = config_dir .. "/TUTOR2.md"
+local mastery_path = state_dir .. "/TUTOR2.md"
 local arena_dir = state_dir .. "/academy"
 local intro_seen_path = state_dir .. "/intro-seen"
+local mastery_intro_seen_path = state_dir .. "/mastery-intro-seen"
 
 local function notify(message, level)
   vim.notify(message, level or vim.log.levels.INFO, { title = "Rival Academy" })
@@ -30,18 +33,35 @@ local function write_lines(path, lines)
   return true
 end
 
+local function timestamped_backup(name)
+  local stem = state_dir .. "/backups/" .. name .. "-" .. os.date("!%Y%m%dT%H%M%SZ")
+  local path = stem .. ".md"
+  local suffix = 1
+  while vim.fn.filereadable(path) == 1 do
+    path = ("%s-%d.md"):format(stem, suffix)
+    suffix = suffix + 1
+  end
+  return path
+end
+
 local function preserve_checkboxes(pristine, working)
   local checked = {}
+  local checked_ids = {}
   for _, line in ipairs(working) do
     local label = line:match("^%- %[[xX]%] (.+)$")
     if label then
       checked[label] = true
+      local id = line:match("<!%-%- ([%w:_%-]+) %-%->")
+      if id then
+        checked_ids[id] = true
+      end
     end
   end
 
   for index, line in ipairs(pristine) do
     local label = line:match("^%- %[ %] (.+)$")
-    if label and checked[label] then
+    local id = line:match("<!%-%- ([%w:_%-]+) %-%->")
+    if label and (checked[label] or (id and checked_ids[id])) then
       pristine[index] = line:gsub("^%- %[ %]", "- [x]", 1)
     end
   end
@@ -85,6 +105,55 @@ local function ensure_tutor(force)
   return true, false
 end
 
+local function ensure_mastery(force)
+  local exists = vim.fn.filereadable(mastery_path) == 1
+  if force or not exists then
+    local lines = read_lines(mastery_template_path)
+    if not lines or not lines[1] or not lines[1]:match("^<!%-%- RIVAL_TUTOR2_VERSION:") then
+      notify("Tutor2 master copy has no version marker; refusing an unsafe install.", vim.log.levels.ERROR)
+      return false, not exists
+    end
+    return lines ~= nil and write_lines(mastery_path, lines), not exists
+  end
+
+  local working = read_lines(mastery_path)
+  local pristine = read_lines(mastery_template_path)
+  if not working or not pristine then
+    return false, false
+  end
+  if not pristine[1] or not pristine[1]:match("^<!%-%- RIVAL_TUTOR2_VERSION:") then
+    notify("Tutor2 master copy has no version marker; refusing an unsafe migration.", vim.log.levels.ERROR)
+    return false, false
+  end
+  if working[1] == pristine[1] then
+    return true, false
+  end
+
+  local bufnr = vim.fn.bufnr(mastery_path)
+  if bufnr > 0 and vim.api.nvim_buf_is_loaded(bufnr) and vim.bo[bufnr].modified then
+    notify(
+      "A newer Tutor2 is available. Save or discard current edits, then reopen :Tutor2 to migrate.",
+      vim.log.levels.WARN
+    )
+    return true, false
+  end
+
+  local backup_path = timestamped_backup("TUTOR2")
+  if not write_lines(backup_path, working) then
+    return false, false
+  end
+  if not write_lines(mastery_path, preserve_checkboxes(pristine, working)) then
+    return false, false
+  end
+  if bufnr > 0 and vim.api.nvim_buf_is_loaded(bufnr) then
+    vim.api.nvim_buf_call(bufnr, function()
+      vim.cmd("silent edit!")
+    end)
+  end
+  notify("Tutor2 upgraded to the Mastery Wing. Previous work was backed up at " .. backup_path)
+  return true, false
+end
+
 local function tutor_buffer()
   local wanted = vim.fs.normalize(tutor_path)
   for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
@@ -92,6 +161,22 @@ local function tutor_buffer()
       return bufnr
     end
   end
+end
+
+local function mastery_buffer()
+  local wanted = vim.fs.normalize(mastery_path)
+  for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.fs.normalize(vim.api.nvim_buf_get_name(bufnr)) == wanted then
+      return bufnr
+    end
+  end
+end
+
+local function working_lines(bufnr, path)
+  if bufnr and vim.api.nvim_buf_is_loaded(bufnr) then
+    return vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  end
+  return read_lines(path)
 end
 
 local function center_line(line)
@@ -111,7 +196,7 @@ local function mission_jump(direction)
   center_line(line)
 end
 
-local function configure_tutor_buffer(bufnr)
+local function configure_tutor_buffer(bufnr, course_name)
   if not vim.api.nvim_buf_is_valid(bufnr) then
     return
   end
@@ -127,12 +212,33 @@ local function configure_tutor_buffer(bufnr)
     vim.wo[winid].wrap = true
   end
 
+  course_name = course_name or "Academy"
   vim.keymap.set("n", "]m", function()
     mission_jump(1)
-  end, { buffer = bufnr, desc = "Next Academy mission" })
+  end, { buffer = bufnr, desc = "Next " .. course_name .. " mission" })
   vim.keymap.set("n", "[m", function()
     mission_jump(-1)
-  end, { buffer = bufnr, desc = "Previous Academy mission" })
+  end, { buffer = bufnr, desc = "Previous " .. course_name .. " mission" })
+end
+
+local function configure_mastery_buffer(bufnr)
+  configure_tutor_buffer(bufnr, "Mastery")
+  vim.keymap.set("n", "<leader>tm", "<cmd>Tutor2Map<cr>", {
+    buffer = bufnr,
+    desc = "Mastery section map",
+  })
+  vim.keymap.set("n", "<leader>tp", "<cmd>Tutor2Stats<cr>", {
+    buffer = bufnr,
+    desc = "Mastery Wing progress",
+  })
+  vim.keymap.set("n", "<leader>tc", "<cmd>Tutor2Check<cr>", {
+    buffer = bufnr,
+    desc = "Clear Mastery checkpoint",
+  })
+  vim.keymap.set("n", "<leader>td", "<cmd>Tutor2Daily<cr>", {
+    buffer = bufnr,
+    desc = "Mastery daily circuit",
+  })
 end
 
 local function is_mission_heading(line)
@@ -174,6 +280,37 @@ local function open_tutor(opts)
     center_line(1)
     if opts.resume then
       write_lines(intro_seen_path, { "Rival Academy introduction seen" })
+    end
+  end
+end
+
+local function open_mastery(opts)
+  opts = opts or {}
+  local ready = ensure_mastery(false)
+  if not ready then
+    return
+  end
+
+  local bufnr = mastery_buffer()
+  if bufnr and vim.api.nvim_buf_is_loaded(bufnr) then
+    vim.api.nvim_win_set_buf(0, bufnr)
+  else
+    vim.cmd.edit(vim.fn.fnameescape(mastery_path))
+    bufnr = vim.api.nvim_get_current_buf()
+  end
+  configure_mastery_buffer(bufnr)
+
+  if opts.line then
+    center_line(opts.line)
+    if vim.fn.filereadable(mastery_intro_seen_path) == 0 then
+      write_lines(mastery_intro_seen_path, { "Mastery Wing introduction seen" })
+    end
+  elseif opts.resume and vim.fn.filereadable(mastery_intro_seen_path) == 1 then
+    center_line(first_uncleared(vim.api.nvim_buf_get_lines(0, 0, -1, false)) or 1)
+  else
+    center_line(1)
+    if opts.resume then
+      write_lines(mastery_intro_seen_path, { "Mastery Wing introduction seen" })
     end
   end
 end
@@ -248,6 +385,29 @@ local function show_progress()
   )
 end
 
+local function show_mastery_progress()
+  if not ensure_mastery(false) then
+    return
+  end
+  local bufnr = mastery_buffer()
+  local lines = working_lines(bufnr, mastery_path)
+  if not lines then
+    return
+  end
+  local stats = progress(lines)
+  notify(
+    ("Mastery Wing — %s\n%d/%d missions, %d%%, %d XP\nDaily badges: %d/%d"):format(
+      stats.rank,
+      stats.cleared,
+      stats.total,
+      math.floor(stats.ratio * 100 + 0.5),
+      stats.xp,
+      stats.daily_cleared,
+      stats.daily_total
+    )
+  )
+end
+
 local function current_section(lines, cursor_line)
   local start_line
   for line = cursor_line, 1, -1 do
@@ -277,6 +437,9 @@ local function clear_current_mission()
   if vim.fs.normalize(vim.api.nvim_buf_get_name(0)) ~= vim.fs.normalize(tutor_path) then
     open_tutor({ resume = true })
   end
+  if vim.fs.normalize(vim.api.nvim_buf_get_name(0)) ~= vim.fs.normalize(tutor_path) then
+    return
+  end
 
   local bufnr = vim.api.nvim_get_current_buf()
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
@@ -302,6 +465,40 @@ local function clear_current_mission()
   end
 
   notify("This section has no mission checkpoint.", vim.log.levels.WARN)
+end
+
+local function clear_mastery_mission()
+  if vim.fs.normalize(vim.api.nvim_buf_get_name(0)) ~= vim.fs.normalize(mastery_path) then
+    open_mastery({ resume = true })
+  end
+  if vim.fs.normalize(vim.api.nvim_buf_get_name(0)) ~= vim.fs.normalize(mastery_path) then
+    return
+  end
+
+  local bufnr = vim.api.nvim_get_current_buf()
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local start_line, end_line = current_section(lines, vim.api.nvim_win_get_cursor(0)[1])
+  if not start_line then
+    notify("Put the cursor inside a Mastery Wing mission first.", vim.log.levels.WARN)
+    return
+  end
+
+  for line = start_line, end_line do
+    if lines[line]:match("^%- %[[xX]%] %a+ clear") then
+      notify("This Mastery checkpoint is already clear. Use ]m for the next one.")
+      return
+    end
+    if lines[line]:match("^%- %[ %] %a+ clear") then
+      local replacement = lines[line]:gsub("^%- %[ %]", "- [x]", 1)
+      vim.api.nvim_buf_set_lines(bufnr, line - 1, line, false, { replacement })
+      vim.cmd("silent write")
+      center_line(line)
+      show_mastery_progress()
+      return
+    end
+  end
+
+  notify("This section has no Mastery checkpoint.", vim.log.levels.WARN)
 end
 
 local function chapter_map()
@@ -331,6 +528,37 @@ local function chapter_map()
   }, function(choice)
     if choice then
       open_tutor({ line = choice.line })
+    end
+  end)
+end
+
+local function mastery_map()
+  if not ensure_mastery(false) then
+    return
+  end
+  local lines = working_lines(mastery_buffer(), mastery_path)
+  if not lines then
+    return
+  end
+
+  local chapters = {}
+  for line, value in ipairs(lines) do
+    if value:match("^## ") then
+      chapters[#chapters + 1] = {
+        line = line,
+        label = value:gsub("^## ", ""),
+      }
+    end
+  end
+
+  vim.ui.select(chapters, {
+    prompt = "Mastery Wing section map",
+    format_item = function(item)
+      return item.label
+    end,
+  }, function(choice)
+    if choice then
+      open_mastery({ line = choice.line })
     end
   end)
 end
@@ -370,6 +598,45 @@ local function daily_circuit()
   local choice = circuits[((day - 1) % #circuits) + 1]
   open_tutor({ line = choice.line })
   notify(("Today's run: %s\n%d circuit%s unlocked"):format(choice.label, #circuits, #circuits == 1 and "" or "s"))
+end
+
+local function mastery_daily_circuit()
+  if not ensure_mastery(false) then
+    return
+  end
+  local lines = working_lines(mastery_buffer(), mastery_path)
+  if not lines then
+    return
+  end
+
+  local unlocks = {
+    A = 0,
+    B = 5,
+    C = 10,
+    D = 15,
+    E = 20,
+    F = 25,
+    G = 32,
+  }
+  local stats = progress(lines)
+  local circuits = {}
+  for line, value in ipairs(lines) do
+    local id = value:match("^### Circuit ([A-Z])")
+    if id and stats.cleared >= (unlocks[id] or math.huge) then
+      circuits[#circuits + 1] = { line = line, label = value:gsub("^### ", "") }
+    end
+  end
+  if #circuits == 0 then
+    notify("No Mastery circuits were found.", vim.log.levels.ERROR)
+    return
+  end
+
+  local day = tonumber(os.date("%j")) or 1
+  local choice = circuits[((day - 1) % #circuits) + 1]
+  open_mastery({ line = choice.line })
+  notify(
+    ("Today's Mastery run: %s\n%d circuit%s unlocked"):format(choice.label, #circuits, #circuits == 1 and "" or "s")
+  )
 end
 
 local function find_arena(lines, cursor_line)
@@ -841,37 +1108,69 @@ local function reset_tutor(force)
   notify("Tutor1 reset to a pristine campaign.")
 end
 
-local function make_legacy_tutor()
-  local legacy_template = config_dir .. "/TUTOR2.md"
-  local legacy_path = state_dir .. "/TUTOR2.md"
-
-  vim.api.nvim_create_user_command("Tutor2", function()
-    if vim.fn.filereadable(legacy_path) == 0 then
-      local lines = read_lines(legacy_template)
-      if not lines or not write_lines(legacy_path, lines) then
-        return
-      end
+local function reset_mastery(force)
+  if not force then
+    local answer = vim.fn.confirm(
+      "Erase every Tutor2 checkpoint and course edit?\nThe shared code Academy is not changed.",
+      "&Reset\n&Cancel",
+      2
+    )
+    if answer ~= 1 then
+      return
     end
-    vim.cmd.edit(vim.fn.fnameescape(legacy_path))
-    vim.b.autoformat = false
-    vim.opt_local.spell = false
-  end, { desc = "Open the legacy advanced tutor" })
+  end
 
-  vim.api.nvim_create_user_command("Tutor2Reset", function()
-    local lines = read_lines(legacy_template)
-    if lines and write_lines(legacy_path, lines) then
-      vim.cmd.edit({ args = { legacy_path }, bang = true })
-      vim.b.autoformat = false
-      notify("Tutor2 reset.")
+  local bufnr = mastery_buffer()
+  local working = bufnr and vim.api.nvim_buf_is_loaded(bufnr) and vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+    or (vim.fn.filereadable(mastery_path) == 1 and read_lines(mastery_path) or nil)
+  local backup_path
+  if working then
+    backup_path = timestamped_backup("TUTOR2-reset")
+    if not write_lines(backup_path, working) then
+      return
     end
-  end, { desc = "Reset the legacy advanced tutor" })
+  end
+
+  if not ensure_mastery(true) then
+    return
+  end
+  if bufnr and vim.api.nvim_buf_is_loaded(bufnr) then
+    vim.api.nvim_buf_call(bufnr, function()
+      vim.cmd("silent edit!")
+    end)
+    configure_mastery_buffer(bufnr)
+  end
+  vim.fn.delete(mastery_intro_seen_path)
+  if vim.fs.normalize(vim.api.nvim_buf_get_name(0)) == vim.fs.normalize(mastery_path) then
+    center_line(1)
+    write_lines(mastery_intro_seen_path, { "Mastery Wing introduction seen" })
+  end
+  notify("Tutor2 reset to a pristine Mastery Wing." .. (backup_path and " Backup: " .. backup_path or ""))
 end
 
-vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, {
+local function make_mastery_tutor()
+  vim.api.nvim_create_user_command("Tutor2", function()
+    open_mastery({ resume = true })
+  end, { desc = "Resume Rival Mastery" })
+  vim.api.nvim_create_user_command("Tutor2Map", mastery_map, { desc = "Open the Mastery Wing section map" })
+  vim.api.nvim_create_user_command("Tutor2Stats", show_mastery_progress, { desc = "Show Mastery Wing progress" })
+  vim.api.nvim_create_user_command("Tutor2Daily", mastery_daily_circuit, { desc = "Open today's Mastery circuit" })
+  vim.api.nvim_create_user_command("Tutor2Check", clear_mastery_mission, {
+    desc = "Mark the current Mastery checkpoint clear",
+  })
+  vim.api.nvim_create_user_command("Tutor2Reset", function(args)
+    reset_mastery(args.bang)
+  end, { bang = true, desc = "Reset Rival Mastery progress" })
+end
+
+vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile", "BufWinEnter" }, {
   group = vim.api.nvim_create_augroup("rival_academy_buffer", { clear = true }),
   callback = function(event)
-    if vim.fs.normalize(vim.api.nvim_buf_get_name(event.buf)) == vim.fs.normalize(tutor_path) then
+    local path = vim.fs.normalize(vim.api.nvim_buf_get_name(event.buf))
+    if path == vim.fs.normalize(tutor_path) then
       configure_tutor_buffer(event.buf)
+    elseif path == vim.fs.normalize(mastery_path) then
+      configure_mastery_buffer(event.buf)
     end
   end,
 })
@@ -904,7 +1203,7 @@ vim.api.nvim_create_user_command("TutorArenaReset", function(args)
   reset_arena(args.bang)
 end, { bang = true, desc = "Reset the Rival Academy practice project" })
 
-make_legacy_tutor()
+make_mastery_tutor()
 
 vim.keymap.set("n", "<leader>t", "<cmd>Tutor1<cr>", { desc = "Resume Rival Academy" })
 vim.keymap.set("n", "<leader>tt", "<cmd>Tutor1<cr>", { desc = "Resume Rival Academy" })
@@ -914,12 +1213,18 @@ vim.keymap.set("n", "<leader>td", "<cmd>TutorDaily<cr>", { desc = "Academy daily
 vim.keymap.set("n", "<leader>tc", "<cmd>TutorCheck<cr>", { desc = "Clear Academy checkpoint" })
 vim.keymap.set("n", "<leader>tr", "<cmd>TutorRetry<cr>", { desc = "Retry current arena" })
 vim.keymap.set("n", "<leader>ta", "<cmd>TutorArena<cr>", { desc = "Open code arena" })
-vim.keymap.set("n", "<leader>T", "<cmd>Tutor2<cr>", { desc = "Open legacy advanced tutor" })
+vim.keymap.set("n", "<leader>T", "<cmd>Tutor2<cr>", { desc = "Resume Rival Mastery" })
 vim.keymap.set("n", "<leader>t1", "<cmd>Tutor1<cr>", { desc = "Resume Rival Academy" })
-vim.keymap.set("n", "<leader>t2", "<cmd>Tutor2<cr>", { desc = "Open legacy advanced tutor" })
+vim.keymap.set("n", "<leader>t2", "<cmd>Tutor2<cr>", { desc = "Resume Rival Mastery" })
+vim.keymap.set("n", "<leader>tM", "<cmd>Tutor2Map<cr>", { desc = "Mastery section map" })
+vim.keymap.set("n", "<leader>tP", "<cmd>Tutor2Stats<cr>", { desc = "Mastery Wing progress" })
+vim.keymap.set("n", "<leader>tD", "<cmd>Tutor2Daily<cr>", { desc = "Mastery daily circuit" })
+vim.keymap.set("n", "<leader>tC", "<cmd>Tutor2Check<cr>", { desc = "Clear Mastery checkpoint" })
 
 M.paths = {
   arena = arena_dir,
+  mastery = mastery_path,
+  mastery_template = mastery_template_path,
   template = template_path,
   tutor = tutor_path,
 }

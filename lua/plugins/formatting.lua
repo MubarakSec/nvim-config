@@ -24,7 +24,6 @@ return {
           }),
           null_ls.builtins.formatting.shfmt,
           null_ls.builtins.diagnostics.markdownlint_cli2,
-          null_ls.builtins.diagnostics.shellcheck,
         },
       })
 
