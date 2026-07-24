@@ -107,6 +107,7 @@ These mappings appear on buffers with an attached LSP where appropriate.
 | --- | --- |
 | `<leader>r` / `<leader>R` | Run current file/project / previous command |
 | `:RunStop` | Stop the active runner job |
+| `<leader>mp` | Toggle live Markdown preview on the right |
 | `F5` / `F10` / `F11` / `F12` | Continue / step over / into / out |
 | `<leader>db` / `<leader>du` | Breakpoint / debug UI |
 | `<leader>dc` / `<leader>dt` | Start or continue / terminate debug session |

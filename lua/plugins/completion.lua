@@ -51,7 +51,7 @@ return {
       },
       cmdline = {
         keymap = { preset = "cmdline" },
-        completion = { menu = { auto_show = true } },
+        completion = { menu = { auto_show = false } },
       },
       fuzzy = { implementation = "prefer_rust_with_warning" },
     },
