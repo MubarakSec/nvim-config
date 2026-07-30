@@ -60,7 +60,6 @@ opt.ttimeoutlen = 10
 opt.autoread = true
 
 opt.termguicolors = true
-opt.termbidi = true
 opt.arabicshape = true
 opt.virtualedit = "block"
 opt.sessionoptions = {
