@@ -49,7 +49,6 @@ return {
 
       vim.lsp.config("*", {
         capabilities = capabilities,
-        root_markers = { ".git" },
       })
 
       local configs = {

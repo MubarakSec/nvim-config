@@ -2,39 +2,11 @@ local M = {}
 
 vim.g.autoformat = true
 
-local priorities = {
-  ["null-ls"] = 100,
-  ruff = 90,
-  gopls = 80,
-  rust_analyzer = 80,
-  clangd = 80,
-  dartls = 80,
-  lua_ls = 70,
-  ts_ls = 70,
-  jsonls = 70,
-  yamlls = 70,
-  html = 70,
-  cssls = 70,
-}
-
 local function enabled(bufnr)
   if vim.b[bufnr].autoformat ~= nil then
     return vim.b[bufnr].autoformat
   end
   return vim.g.autoformat ~= false
-end
-
-local function formatter_client(bufnr)
-  local clients = vim.lsp.get_clients({
-    bufnr = bufnr,
-    method = "textDocument/formatting",
-  })
-
-  table.sort(clients, function(a, b)
-    return (priorities[a.name] or 0) > (priorities[b.name] or 0)
-  end)
-
-  return clients[1]
 end
 
 function M.format(opts)
@@ -45,22 +17,15 @@ function M.format(opts)
     return
   end
 
-  local client = formatter_client(bufnr)
-  if not client then
-    if opts.notify then
-      vim.notify("No formatter is available for this buffer", vim.log.levels.WARN, { title = "Format" })
-    end
-    return
-  end
-
-  vim.lsp.buf.format({
+  local ok = pcall(require("conform").format, {
     bufnr = bufnr,
     async = opts.async == true,
     timeout_ms = opts.timeout_ms or 3000,
-    filter = function(candidate)
-      return candidate.id == client.id
-    end,
+    lsp_fallback = true,
   })
+  if not ok and opts.notify then
+    vim.notify("No formatter is available for this buffer", vim.log.levels.WARN, { title = "Format" })
+  end
 end
 
 function M.toggle(bufnr)
@@ -77,11 +42,17 @@ end
 
 function M.info()
   local bufnr = vim.api.nvim_get_current_buf()
-  local client = formatter_client(bufnr)
   local scope = vim.b[bufnr].autoformat == nil and "global" or "buffer"
   local state = enabled(bufnr) and "enabled" or "disabled"
-  local name = client and client.name or "none"
-  vim.notify(("Format on save: %s (%s)\nFormatter: %s"):format(state, scope, name), nil, { title = "Format" })
+  local formatters = require("conform").list_formatters(bufnr)
+  local names = vim.tbl_map(function(f)
+    return f.name
+  end, formatters)
+  vim.notify(
+    ("Format on save: %s (%s)\nFormatters: %s"):format(state, scope, #names > 0 and table.concat(names, ", ") or "none"),
+    nil,
+    { title = "Format" }
+  )
 end
 
 function M.setup()

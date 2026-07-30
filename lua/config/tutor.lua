@@ -1205,6 +1205,20 @@ end, { bang = true, desc = "Reset the Rival Academy practice project" })
 
 make_mastery_tutor()
 
+vim.api.nvim_create_user_command("TutorTerminal", function()
+  local path = vim.fn.stdpath("config") .. "/TUTOR_TERMINAL.md"
+  if vim.fn.filereadable(path) == 0 then
+    vim.notify("TUTOR_TERMINAL.md not found", vim.log.levels.ERROR)
+    return
+  end
+  vim.cmd.tabedit(path)
+  vim.bo.filetype = "markdown"
+  vim.wo.wrap = true
+  vim.wo.spell = false
+  vim.bo.bufhidden = "wipe"
+  vim.b.autoformat = false
+end, { desc = "Open terminal workflow guide" })
+
 vim.keymap.set("n", "<leader>t", "<cmd>Tutor1<cr>", { desc = "Resume Rival Academy" })
 vim.keymap.set("n", "<leader>tt", "<cmd>Tutor1<cr>", { desc = "Resume Rival Academy" })
 vim.keymap.set("n", "<leader>tm", "<cmd>TutorMap<cr>", { desc = "Academy campaign map" })
@@ -1220,6 +1234,7 @@ vim.keymap.set("n", "<leader>tM", "<cmd>Tutor2Map<cr>", { desc = "Mastery sectio
 vim.keymap.set("n", "<leader>tP", "<cmd>Tutor2Stats<cr>", { desc = "Mastery Wing progress" })
 vim.keymap.set("n", "<leader>tD", "<cmd>Tutor2Daily<cr>", { desc = "Mastery daily circuit" })
 vim.keymap.set("n", "<leader>tC", "<cmd>Tutor2Check<cr>", { desc = "Clear Mastery checkpoint" })
+vim.keymap.set("n", "<leader>tw", "<cmd>TutorTerminal<cr>", { desc = "Terminal workflow guide" })
 
 M.paths = {
   arena = arena_dir,

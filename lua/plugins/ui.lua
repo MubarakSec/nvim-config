@@ -361,7 +361,7 @@ return {
       options = {
         theme = "catppuccin-nvim",
         globalstatus = true,
-        disabled_filetypes = { statusline = { "dashboard", "snacks_dashboard" } },
+        disabled_filetypes = { statusline = { "snacks_dashboard" } },
         component_separators = { left = "│", right = "│" },
         section_separators = { left = "", right = "" },
       },
@@ -375,8 +375,6 @@ return {
         },
         lualine_x = {
           { lsp_clients, color = { fg = "#89b4fa" } },
-          "encoding",
-          "fileformat",
           "filetype",
         },
         lualine_y = { "progress" },

@@ -29,3 +29,26 @@ map("n", "<leader>fn", "<cmd>enew<cr>", { desc = "New file" })
 map("n", "[q", "<cmd>cprev<cr>", { desc = "Previous quickfix" })
 map("n", "]q", "<cmd>cnext<cr>", { desc = "Next quickfix" })
 map("t", "<Esc><Esc>", "<C-\\><C-n>", { desc = "Enter normal mode" })
+
+local function toggle_arabic_keymap()
+  if vim.opt.keymap:get() == "arabic" then
+    vim.cmd("set keymap=")
+    vim.notify("Arabic keyboard off")
+  else
+    vim.cmd("set keymap=arabic")
+    vim.notify("Arabic keyboard on")
+  end
+end
+
+local function toggle_rightleft()
+  if vim.opt.rightleft:get() then
+    vim.cmd("set norightleft")
+    vim.notify("LTR direction")
+  else
+    vim.cmd("set rightleft")
+    vim.notify("RTL direction")
+  end
+end
+
+map("n", "<leader>uk", toggle_arabic_keymap, { desc = "Toggle Arabic keyboard" })
+map("n", "<leader>ud", toggle_rightleft, { desc = "Toggle RTL direction" })

@@ -1,32 +1,34 @@
 return {
   {
-    "nvimtools/none-ls.nvim",
+    "stevearc/conform.nvim",
     event = { "BufReadPre", "BufNewFile" },
-    dependencies = {
-      "nvim-lua/plenary.nvim",
-      "mason-org/mason.nvim",
+    opts = {
+      formatters_by_ft = {
+        lua = { "stylua" },
+        javascript = { "prettier" },
+        typescript = { "prettier" },
+        javascriptreact = { "prettier" },
+        typescriptreact = { "prettier" },
+        css = { "prettier" },
+        html = { "prettier" },
+        json = { "prettier" },
+        yaml = { "prettier" },
+        markdown = { "prettier" },
+        python = function(bufnr)
+          if require("conform").get_formatter_info("ruff_format", bufnr).available then
+            return { "ruff_format" }
+          end
+          return { "isort", "black" }
+        end,
+        sh = { "shfmt" },
+      },
+      formatters = {
+        shfmt = { prepend_args = { "-i", "2", "-ci" } },
+        stylua = { prepend_args = { "--indent-type", "Spaces", "--indent-width", "2" } },
+      },
     },
-    config = function()
-      local null_ls = require("null-ls")
-
-      null_ls.setup({
-        debounce = 250,
-        sources = {
-          null_ls.builtins.formatting.stylua,
-          null_ls.builtins.formatting.prettier.with({
-            prefer_local = "node_modules/.bin",
-          }),
-          null_ls.builtins.formatting.isort.with({
-            prefer_local = ".venv/bin",
-          }),
-          null_ls.builtins.formatting.black.with({
-            prefer_local = ".venv/bin",
-          }),
-          null_ls.builtins.formatting.shfmt,
-          null_ls.builtins.diagnostics.markdownlint_cli2,
-        },
-      })
-
+    config = function(_, opts)
+      require("conform").setup(opts)
       require("config.format").setup()
     end,
     keys = {
