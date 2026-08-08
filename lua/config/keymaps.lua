@@ -51,4 +51,4 @@ local function toggle_rightleft()
 end
 
 map("n", "<leader>uk", toggle_arabic_keymap, { desc = "Toggle Arabic keyboard" })
-map("n", "<leader>ud", toggle_rightleft, { desc = "Toggle RTL direction" })
+map("n", "<leader>ur", toggle_rightleft, { desc = "Toggle RTL direction" })

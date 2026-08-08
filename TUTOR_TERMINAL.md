@@ -1,12 +1,43 @@
-# Terminal Workflow Guide
+# Terminal & System Workflow Guide
 
 Your terminal is powered by **Kitty + tmux + Starship + Bash** with a unified
-**Purple Ops** theme. Everything is designed so you _stay at the keyboard_.
+**Purple Ops** theme, combined with an elevated **Ubuntu GNOME 10X Desktop Engine**. Everything is designed so you _stay at the keyboard_.
 
 If a key has a meaning in tmux, Kitty, and Neovim at the same time (e.g.
 `Ctrl+h`), tmux's `is_vim` detection sends it to Neovim when Neovim is focused,
 otherwise tmux handles it. This means **navigation flows seamlessly** across
 nvim splits and tmux panes.
+
+---
+
+## 0 — System & Desktop Ergonomics (10X Engine)
+
+Your OS is tuned for zero-lag performance, glassmorphism aesthetics, and instant keyboard shortcuts.
+
+### Global Desktop Keybindings
+
+```
+Super+Return    Launch Kitty Terminal
+Super+D         Application Launcher / Global Search
+Super+Shift+S   Interactive Area Screenshot (copied to clipboard)
+Super+Arrows    Snap & Quarter Tile Windows
+```
+
+### Floating Top Bar & Live Vitals
+
+- **Floating Glass Bar**: OpenBar pill style (`16px` radius, `rgba(30, 30, 46, 0.75)` dark translucency, gaussian blur).
+- **Live Vitals**: Embedded top-bar metrics for **CPU %**, **RAM %**, **Temperature**, and **Battery %**.
+
+### Window Tiling & Dock
+
+- **Hyprland-Style Gaps**: `8px` floating window gaps with smooth tiling animations (Tiling Assistant).
+- **Instant Edge-Touch Dock**: Zero-delay edge trigger (`require-pressure-to-show: false`) for instant mouse reveal.
+
+### 🔋 2X Battery Power & Reproducibility
+
+- **Power Profile**: Enforced `power-saver` CPU governor + 15-minute auto-suspend on battery.
+- **Dual GPU Switch**: Run `sudo prime-select intel` to power off discrete NVIDIA GPU on battery.
+- **Dotfiles Repo**: Setup packaged in `~/linux-conf` (`./install.sh` and `./export.sh`).
 
 ---
 
@@ -85,7 +116,7 @@ Ctrl+Shift+-    Decrease 2pt
 
 ```
 Background       #0b0812  (very dark purple)
-Opacity          94%      (slight transparency — feels dimensional)
+Opacity          88%      (glass translucency + 32px gaussian blur)
 Cursor trail     3 frames (visible on video — guides the eye)
 Tab bar          Hidden   (tmux owns session management)
 Window padding   10px horizontal, 12px vertical

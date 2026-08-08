@@ -1,5 +1,7 @@
 local opt = vim.opt
 
+opt.encoding = "utf-8"
+opt.fileencodings = { "utf-8", "cp1256", "latin1" }
 opt.number = true
 opt.relativenumber = true
 opt.cursorline = true
@@ -60,7 +62,11 @@ opt.ttimeoutlen = 10
 opt.autoread = true
 
 opt.termguicolors = true
-opt.arabicshape = true
+-- VTE terminals (Ptyxis, GNOME Terminal) do Arabic BiDi and shaping
+-- themselves. Letting nvim pre-shape (arabicshape) conflicts with the
+-- terminal and disconnects the letters, so hand both jobs to the terminal.
+opt.termbidi = true
+opt.arabicshape = false
 opt.virtualedit = "block"
 opt.sessionoptions = {
   "buffers",

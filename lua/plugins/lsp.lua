@@ -178,6 +178,26 @@ return {
             client.server_capabilities.documentRangeFormattingProvider = false
           end,
         },
+        html = {
+          settings = {
+            html = {
+              format = { enable = true },
+            },
+          },
+        },
+        intelephense = {
+          settings = {
+            intelephense = {
+              environment = {
+                phpVersion = "8.4",
+              },
+              files = {
+                maxSize = 5000000,
+                associations = { "*.php", "*.blade.php" },
+              },
+            },
+          },
+        },
         jsonls = {
           settings = {
             json = {
@@ -212,7 +232,7 @@ return {
         ensure_installed = languages.servers,
         -- Restrict automatic enabling to our explicit server list. Some Mason
         -- tools (for example StyLua) also expose an LSP entry, but formatting
-        -- for those tools is deliberately owned by none-ls below.
+        -- for those tools is deliberately owned by conform below.
         automatic_enable = languages.servers,
       })
 
@@ -275,9 +295,6 @@ return {
           lsp_map(bufnr, "i", "<C-k>", vim.lsp.buf.signature_help, "Signature help")
           lsp_map(bufnr, { "n", "x" }, "<leader>ca", vim.lsp.buf.code_action, "Code action")
           lsp_map(bufnr, "n", "<leader>cr", vim.lsp.buf.rename, "Rename symbol")
-          lsp_map(bufnr, "n", "<leader>cf", function()
-            require("config.format").format({ force = true, notify = true })
-          end, "Format buffer")
           lsp_map(bufnr, "n", "<leader>cS", function()
             Snacks.picker.lsp_workspace_symbols()
           end, "Workspace symbols")

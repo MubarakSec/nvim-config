@@ -1,9 +1,7 @@
 local function lsp_clients()
   local names = {}
   for _, client in ipairs(vim.lsp.get_clients({ bufnr = 0 })) do
-    if client.name ~= "null-ls" then
-      names[#names + 1] = client.name
-    end
+    names[#names + 1] = client.name
   end
   if #names == 0 then
     return ""
@@ -437,7 +435,6 @@ return {
         { "<leader>h", group = "Help / hunks" },
         { "<leader>n", group = "Notifications" },
         { "<leader>q", group = "Quit / session" },
-        { "<leader>s", group = "Search" },
         { "<leader>t", group = "Tutor" },
         { "<leader>u", group = "UI toggles" },
         { "<leader>x", group = "Diagnostics" },

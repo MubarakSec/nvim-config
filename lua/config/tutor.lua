@@ -223,22 +223,6 @@ end
 
 local function configure_mastery_buffer(bufnr)
   configure_tutor_buffer(bufnr, "Mastery")
-  vim.keymap.set("n", "<leader>tm", "<cmd>Tutor2Map<cr>", {
-    buffer = bufnr,
-    desc = "Mastery section map",
-  })
-  vim.keymap.set("n", "<leader>tp", "<cmd>Tutor2Stats<cr>", {
-    buffer = bufnr,
-    desc = "Mastery Wing progress",
-  })
-  vim.keymap.set("n", "<leader>tc", "<cmd>Tutor2Check<cr>", {
-    buffer = bufnr,
-    desc = "Clear Mastery checkpoint",
-  })
-  vim.keymap.set("n", "<leader>td", "<cmd>Tutor2Daily<cr>", {
-    buffer = bufnr,
-    desc = "Mastery daily circuit",
-  })
 end
 
 local function is_mission_heading(line)
@@ -1220,7 +1204,6 @@ vim.api.nvim_create_user_command("TutorTerminal", function()
 end, { desc = "Open terminal workflow guide" })
 
 vim.keymap.set("n", "<leader>t", "<cmd>Tutor1<cr>", { desc = "Resume Rival Academy" })
-vim.keymap.set("n", "<leader>tt", "<cmd>Tutor1<cr>", { desc = "Resume Rival Academy" })
 vim.keymap.set("n", "<leader>tm", "<cmd>TutorMap<cr>", { desc = "Academy campaign map" })
 vim.keymap.set("n", "<leader>tp", "<cmd>TutorStats<cr>", { desc = "Academy progress" })
 vim.keymap.set("n", "<leader>td", "<cmd>TutorDaily<cr>", { desc = "Academy daily circuit" })

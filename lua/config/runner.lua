@@ -123,6 +123,10 @@ local builders = {
     local lua = executable("lua")
     return lua and { lua, file } or nil, vim.fs.dirname(file)
   end,
+  php = function(file)
+    local php = executable("php")
+    return php and { php, file } or nil, vim.fs.dirname(file)
+  end,
 }
 
 local function show_runner()
@@ -157,6 +161,7 @@ end
 
 local function start(command, cwd)
   clear_finished_runner()
+  local code_win = vim.api.nvim_get_current_win()
   vim.cmd("botright 15new")
 
   runner.buf = vim.api.nvim_get_current_buf()
@@ -188,7 +193,16 @@ local function start(command, cwd)
   end
 
   runner.job = job
-  vim.cmd("startinsert")
+  vim.defer_fn(function()
+    if vim.api.nvim_get_current_win() == code_win then
+      return
+    end
+    if runner.running then
+      vim.cmd("startinsert")
+    elseif vim.api.nvim_win_is_valid(code_win) then
+      vim.api.nvim_set_current_win(code_win)
+    end
+  end, 500)
 end
 
 local function run_current_buffer()
@@ -260,3 +274,19 @@ vim.api.nvim_create_user_command("RunStop", stop, { desc = "Stop the running pro
 
 vim.keymap.set("n", "<leader>r", run_current_buffer, { desc = "Run current file or project" })
 vim.keymap.set("n", "<leader>R", run_last, { desc = "Run previous command" })
+vim.keymap.set("n", "<leader>rs", stop, { desc = "Stop running program" })
+
+vim.api.nvim_create_autocmd("WinClosed", {
+  group = vim.api.nvim_create_augroup("rival_runner_cleanup", { clear = true }),
+  callback = function()
+    if not (runner.running and runner.job and runner.buf and vim.api.nvim_buf_is_valid(runner.buf)) then
+      return
+    end
+    if #vim.fn.win_findbuf(runner.buf) == 0 then
+      vim.fn.jobstop(runner.job)
+      runner.job = nil
+      runner.running = false
+      notify("Program stopped because the output window was closed")
+    end
+  end,
+})
