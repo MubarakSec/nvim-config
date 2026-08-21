@@ -1,5 +1,5 @@
 local M = {}
-local state = { active = false, saved = {} }
+local state = { active = false, saved = {}, stopped_clients = {} }
 local ns = vim.api.nvim_create_namespace("teaching_blocks")
 
 --- Last command display (bottom cmd line) --------------------------------
@@ -143,6 +143,7 @@ function M.enable()
   for _, client in ipairs(vim.lsp.get_clients({ bufnr = 0 })) do
     if client.name == "ruff" then
       vim.lsp.stop_client(client.id, true)
+      state.stopped_clients[#state.stopped_clients + 1] = client.id
     end
   end
 
@@ -201,11 +202,18 @@ function M.disable()
     pcall(vim.diagnostic.config, state.saved.diag_config)
   end
 
+  -- Restart any LSP clients that were stopped for teaching mode
+  if #state.stopped_clients > 0 then
+    pcall(vim.cmd, "LspRestart")
+  end
+  state.stopped_clients = {}
+
   clear_marks()
   vim.cmd("redraw!")
   pcall(vim.cmd, "edit")
 
   state.saved = {}
+  state.stopped_clients = {}
   state.active = false
   vim.notify("Teaching mode OFF")
 end

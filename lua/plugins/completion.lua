@@ -6,12 +6,14 @@ return {
     dependencies = { "rafamadriz/friendly-snippets" },
     opts = {
       keymap = {
-        preset = "enter",
+        preset = "none",
         ["<C-space>"] = { "show", "show_documentation", "hide_documentation" },
-        ["<C-n>"] = { "show", "show_documentation", "hide_documentation" },
-        ["<C-e>"] = { "hide", "fallback" },
-        ["<Tab>"] = { "select_next", "snippet_forward", "fallback" },
+        ["<Tab>"] = { "select_and_accept", "snippet_forward", "fallback" },
         ["<S-Tab>"] = { "select_prev", "snippet_backward", "fallback" },
+        ["<C-n>"] = { "select_next", "fallback" },
+        ["<C-p>"] = { "select_prev", "fallback" },
+        ["<C-y>"] = { "accept", "fallback" },
+        ["<C-e>"] = { "hide", "fallback" },
       },
       appearance = {
         nerd_font_variant = "mono",
@@ -36,12 +38,17 @@ return {
         },
       },
       sources = {
-        default = { "lazydev", "lsp", "path", "snippets", "buffer" },
+        default = { "lazydev", "lsp", "path", "snippets", "buffer", "minuet" },
         providers = {
           lazydev = {
             name = "LazyDev",
             module = "lazydev.integrations.blink",
             score_offset = 100,
+          },
+          minuet = {
+            name = "Minuet",
+            module = "minuet.blink",
+            score_offset = -10,
           },
         },
       },

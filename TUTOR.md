@@ -1,4 +1,4 @@
-<!-- RIVAL_TUTOR_VERSION:2026.07 -->
+<!-- RIVAL_TUTOR_VERSION:2026.08 -->
 <!-- markdownlint-disable MD024 -->
 # Rival Academy
 
@@ -37,7 +37,7 @@ Use these Academy commands:
 
 | Command or key | What it does |
 | --- | --- |
-| `:Tutor1` or `<leader>tt` | Resume at the first uncleared mission |
+| `:Tutor1`, `<leader>t`, or `<leader>t1` | Resume at the first uncleared mission |
 | `:TutorMap` or `<leader>tm` | Pick an act from the campaign map |
 | `:TutorStats` or `<leader>tp` | Show rank, cleared missions, and XP |
 | `:TutorCheck` or `<leader>tc` | Mark the current mission or daily clear |
@@ -49,9 +49,8 @@ Use these Academy commands:
 | `:TutorArenaReset!` | Restore the disposable code project |
 | `:Tutor1Reset!` | Erase all course checkmarks and Markdown edits |
 
-`<leader>t` still opens Tutor1, but it is also the beginning of several Tutor
-mappings, so Neovim may wait up to 300 ms to see whether another key follows.
-`:Tutor1` and `<leader>tt` are unambiguous.
+`<leader>t` resumes Tutor1. `<leader>t1` is the explicit course key when you
+want the command to read clearly alongside `<leader>t2` for Mastery.
 
 Your progress is not stored in this Git repository. `:Tutor1` creates a working
 copy under Neovim’s state directory. Saving, checking missions, and wrecking an
@@ -733,22 +732,22 @@ Treesitter understands syntax nodes rather than character patterns.
 
 #### Loadout
 
-- Normal `<C-Space>` begins a structural selection.
-- Visual `<C-Space>` grows it; Visual `<BS>` shrinks it.
+- Normal `<C-n>` begins a structural selection.
+- Visual `<C-n>` grows it; Visual `<BS>` shrinks it.
 - `if` / `af` function, `ic` / `ac` class, `ia` / `aa` parameter.
 - `]f` / `[f`, `]C` / `[C`, `]a` / `[a` move between structures.
 - `<leader>cn` / `<leader>cp` swap next / previous parameter.
 
 Open `:TutorArena python`. Put the cursor inside `mission_report` and grow a
-selection several times with `<C-Space>`. Shrink with `<BS>`. Try `vif`, then
+selection several times with `<C-n>`. Shrink with `<BS>`. Try `vif`, then
 `<Esc>`. Next open `:TutorArena lsp`; on the two arguments passed to `badge`,
 swap parameters with `<leader>cn` or `<leader>cp`, then undo.
 
 These mappings need an installed parser that exposes the matching node. They
 are not expected to work on arbitrary plain text.
 
-`<C-Space>` is context-sensitive: it is Treesitter selection in Normal/Visual
-mode and completion/documentation in Insert mode.
+`<C-n>` owns Treesitter selection in Normal/Visual mode. Insert `<C-Space>`
+remains the completion/documentation trigger.
 
 **Gold challenge:** copy an entire function using `yaf` and paste it below,
 then undo.
@@ -1224,12 +1223,12 @@ Blink completion:
 
 - `<C-Space>` show completion or toggle documentation.
 - `<Tab>` / `<S-Tab>` next / previous item or snippet field.
-- `<CR>` accept the selected completion.
+- `<Tab>` selects and accepts the next completion; `<C-y>` accepts explicitly.
 - `<C-e>` hide the menu.
 
 Sources are LSP, filesystem paths, snippets, buffer words, and enhanced Neovim
-Lua knowledge. Documentation appears after about 250 ms, ghost text previews a
-choice, and accepted function calls may receive brackets.
+Lua knowledge. Documentation appears after about 250 ms. Ghost text is disabled
+so choices remain in the completion menu until you accept one.
 
 Insert `<C-k>` requests LSP signature help when a server is attached. It is
 different from Normal `<C-k>`, which moves to the pane above.
@@ -1337,25 +1336,25 @@ Open `:TutorArena format`. It contains ugly spacing and unsorted imports.
 - `:FormatToggle` / `<leader>uf` global save-format toggle.
 - `:FormatToggle!` / `<leader>uF` current-buffer toggle.
 
-Save the file or format explicitly. Python runs isort and Black through
-none-ls. The centralized selector chooses one formatting client so multiple
-LSPs do not race and rewrite the same buffer.
+Save the file or format explicitly. Conform owns the formatting pipeline so
+multiple LSPs do not race and rewrite the same buffer.
 
 Configured pipeline:
 
 - Lua — StyLua.
-- Python — isort, then Black, preferring project `.venv/bin`.
+- Python — Ruff format when available, otherwise isort then Black.
 - JS/TS/JSON/YAML/CSS/HTML/Markdown and related formats — Prettier, preferring
   local `node_modules/.bin/prettier`.
-- Shell — shfmt; ShellCheck diagnostics.
-- Markdown — Prettier plus markdownlint-cli2 diagnostics.
-- Supported native LSP formatter — fallback when none-ls has no source.
+- Shell — shfmt; BashLS supplies editor diagnostics. ShellCheck remains
+  available for explicit terminal or project checks.
+- Markdown — Prettier; Marksman supplies language intelligence.
+- Supported native LSP formatter — fallback when Conform has no formatter.
 
 This Tutor buffer has a local override that disables autoformat so lesson
 arenas do not move under your cursor.
 
-**Recall:** linting reports a problem; formatting changes layout. They can come
-from the same none-ls client but remain different operations.
+**Recall:** linting reports a problem; formatting changes layout. Ruff and
+language servers report diagnostics while Conform owns layout changes.
 
 - [ ] Mission clear — I inspect and control a single predictable format pipeline.
 
@@ -1698,7 +1697,7 @@ Choose the wing you work in today.
 
 #### Shell
 
-- bashls, shfmt, ShellCheck, and Bash runner.
+- bashls, shfmt, and the Bash runner. ShellCheck is available as a CLI check.
 - Arena: `shell`.
 
 Open a matching arena, verify filetype/LSP, format, run if supported, inspect
@@ -2117,7 +2116,7 @@ Prefix with an operator or `v`.
 | `I text <Esc>` | Block insert at left edge |
 | `A text <Esc>` | Block append |
 | `P` | Replace selection while preserving paste |
-| `<C-Space>` | Grow Treesitter selection |
+| `<C-n>` | Grow Treesitter selection |
 | `<BS>` | Shrink Treesitter selection |
 
 ### Paste and registers
@@ -2252,7 +2251,7 @@ Picker: type, `<C-j/k>`, `<CR>`, `<Esc>`, `<C-s/v/t>`, `<Tab>`, `<C-q>`, `?`.
 | `yss{char}` | Surround line |
 | `ds{char}` | Delete surround |
 | `cs{old}{new}` | Change surround |
-| `<C-Space>`, then again | Start/grow structural selection |
+| `<C-n>`, then again | Start/grow structural selection |
 | Visual `<BS>` | Shrink structural selection |
 | `]f [f` | Next/previous function |
 | `]C [C` | Next/previous class |
@@ -2347,7 +2346,7 @@ LSP keys are buffer-local and appear only after attachment where appropriate.
 
 | Command/key | Action |
 | --- | --- |
-| `:Tutor1`, `<leader>tt` | Resume |
+| `:Tutor1`, `<leader>t`, `<leader>t1` | Resume |
 | `:TutorMap`, `<leader>tm` | Campaign map |
 | `:TutorStats`, `<leader>tp` | Progress |
 | `:TutorCheck`, `<leader>tc` | Clear mission or daily checkpoint |

@@ -19,6 +19,7 @@ return {
   },
   tools = {
     "black",
+    "blade-formatter",
     "isort",
     "markdownlint-cli2",
     "php-cs-fixer",

@@ -17,7 +17,7 @@ Which-key show the available groups.
 - Blink completion with LSP, paths, snippets, buffers, signatures, command-line
   completion, and Neovim-Lua development support.
 - Native Neovim 0.11 LSP configuration backed by Mason.
-- One controlled format-on-save pipeline through none-ls. It never asks two
+- One controlled format-on-save pipeline through Conform. It never asks two
   LSP clients to format the same buffer.
 - Treesitter highlighting, indentation, incremental selection, text objects,
   parameter swapping, structural folds, rainbow delimiters, and smart comments.
@@ -124,7 +124,7 @@ Flutter commands live under `<leader>F`: `Fr` run, `Fl` reload, `FR` restart,
 quit.
 
 Other useful mappings include `<leader>z` for Zen mode, `<leader>.` for a
-scratch buffer, `<leader>tt` for Rival Academy, and `<leader>u...` for UI
+scratch buffer, `<leader>t` for Rival Academy, and `<leader>u...` for UI
 toggles.
 
 ## Rival Academy
@@ -149,7 +149,7 @@ Academy project for every destructive drill.
 
 | Command or key | Action |
 | --- | --- |
-| `:Tutor1` / `<leader>tt` | Resume the next uncleared mission |
+| `:Tutor1` / `<leader>t` | Resume the next uncleared mission |
 | `:TutorMap` / `<leader>tm` | Choose an act |
 | `:TutorStats` / `<leader>tp` | Show rank, progress, and XP |
 | `:TutorCheck` / `<leader>tc` | Mark the current mission or daily clear |
@@ -185,14 +185,20 @@ Configured LSPs:
 - Markdown: `marksman`
 - Dart/Flutter: Flutter Tools owns `dartls`
 
-Formatting and diagnostics:
+Formatting and language diagnostics:
 
 - Lua: StyLua
 - Python: isort, then Black
 - JavaScript, TypeScript, JSON, YAML, CSS, HTML, Markdown, and related formats:
   Prettier, preferring a project's `node_modules/.bin/prettier`
-- Shell: shfmt and ShellCheck
-- Markdown: markdownlint-cli2
+- PHP: PHP-CS-Fixer
+- Blade templates: blade-formatter
+- Shell: shfmt formatting and BashLS diagnostics
+- Markdown: Prettier formatting and Marksman language diagnostics
+
+ShellCheck and markdownlint-cli2 are installed as command-line tools for
+explicit terminal or project-script checks; they are not run automatically by
+Neovim.
 
 Format-on-save is enabled by default. Use:
 
@@ -200,6 +206,10 @@ Format-on-save is enabled by default. Use:
 - `:FormatInfo` to see the chosen client and current state.
 - `:FormatToggle` or `<leader>uf` to toggle globally.
 - `:FormatToggle!` or `<leader>uF` to toggle only the current buffer.
+
+Persistent undo, crash-recovery swap files, and write-time backup protection
+are enabled. Swap files live under Neovim's state directory rather than beside
+project files.
 
 Python formatting and debugging prefer `.venv/bin` or `venv/bin` in the
 current file's project. JavaScript projects prefer their local Prettier and
@@ -226,7 +236,7 @@ lua/plugins/
   completion.lua    Blink and Lua development completion
   treesitter.lua    parser and text-object configuration
   lsp.lua            Mason and native LSP configuration
-  formatting.lua    none-ls sources
+  formatting.lua    Conform formatter sources
   git.lua           Gitsigns and Diffview
   debug.lua         DAP adapters and UI
   flutter.lua       Dart/Flutter workflow

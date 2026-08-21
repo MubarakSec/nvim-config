@@ -52,9 +52,12 @@ opt.cmdheight = 0
 opt.winborder = "rounded"
 
 opt.undofile = true
-opt.swapfile = false
+local swap_dir = vim.fn.stdpath("state") .. "/swap"
+vim.fn.mkdir(swap_dir, "p")
+opt.directory = { swap_dir .. "//" }
+opt.swapfile = true
 opt.backup = false
-opt.writebackup = false
+opt.writebackup = true
 
 opt.updatetime = 200
 opt.timeoutlen = 300

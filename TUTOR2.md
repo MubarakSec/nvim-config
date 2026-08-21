@@ -1,4 +1,4 @@
-<!-- RIVAL_TUTOR2_VERSION:2026.07.2 -->
+<!-- RIVAL_TUTOR2_VERSION:2026.08 -->
 <!-- markdownlint-disable MD013 MD024 MD033 MD036 -->
 # Rival Mastery — Tutor2
 
@@ -632,7 +632,7 @@ include `if/af`, `ic/ac`, and `ia/aa` where the parser supports them.
 **Challenge.**
 
 1. Open `academy.py` and inspect a function node.
-2. Grow selection with `<C-Space>` and shrink with Backspace.
+2. Grow selection with `<C-n>` and shrink with Backspace.
 3. Move with `[f` / `]f` and swap parameters with `<leader>cp` or
    `<leader>cn` where applicable.
 4. Close and reopen a syntax fold.
@@ -692,7 +692,7 @@ executable, server or adapter configuration, attached client, and capability.
 2. Check `:set filetype?`, `:pwd`, and the nearest Git root.
 3. Inspect `:LspInfo` and list clients with
    `:lua print(vim.inspect(vim.lsp.get_clients({bufnr=0})))`.
-4. Identify Pyright's role, Ruff's role, and none-ls's role.
+4. Identify Pyright's role, Ruff's role, and Conform's role.
 5. Confirm the executable path through Mason or `:echo exepath("pyright-langserver")`.
 
 **Proof.** Starting from a missing `gd`, you can test every link in order
@@ -722,7 +722,7 @@ intentionally included them.
 ### Mission 23 — Enforce one owner per operation
 
 **Situation.** Multiple clients can attach without all of them owning
-formatting. This config centralizes selection so Pyright, Ruff, none-ls, and
+formatting. This config centralizes selection so Pyright, Ruff, Conform, and
 other servers do not race.
 
 **Challenge.**
@@ -1062,7 +1062,7 @@ its circuit before adding more.
 | Previous / next change | `g;` / `g,` |
 | Back / forward jump | `<C-o>` / `<C-i>` |
 | Treesitter function object | `if` / `af` |
-| Syntax selection grow / shrink | `<C-Space>` / Backspace |
+| Syntax selection grow / shrink | `<C-n>` / Backspace |
 
 ### Project queues and workspace
 

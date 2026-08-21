@@ -160,6 +160,11 @@ local function clear_finished_runner()
 end
 
 local function start(command, cwd)
+  if runner.running and runner.job then
+    vim.fn.jobstop(runner.job)
+    runner.running = false
+    runner.job = nil
+  end
   clear_finished_runner()
   local code_win = vim.api.nvim_get_current_win()
   vim.cmd("botright 15new")
@@ -169,6 +174,9 @@ local function start(command, cwd)
   runner.last = { command = command, cwd = cwd }
   vim.bo[runner.buf].buflisted = false
   vim.bo[runner.buf].filetype = "runner"
+
+  -- Allow pressing 'q' to close the runner window
+  vim.keymap.set("n", "q", "<cmd>close<cr>", { buffer = runner.buf, silent = true, nowait = true })
 
   local job
   job = vim.fn.jobstart(command, {
@@ -193,25 +201,14 @@ local function start(command, cwd)
   end
 
   runner.job = job
-  vim.defer_fn(function()
-    if vim.api.nvim_get_current_win() == code_win then
-      return
-    end
-    if runner.running then
-      vim.cmd("startinsert")
-    elseif vim.api.nvim_win_is_valid(code_win) then
-      vim.api.nvim_set_current_win(code_win)
-    end
-  end, 500)
+
+  -- Always return focus immediately to the code window so you can keep editing/re-running
+  if vim.api.nvim_win_is_valid(code_win) then
+    vim.api.nvim_set_current_win(code_win)
+  end
 end
 
 local function run_current_buffer()
-  if runner.running then
-    show_runner()
-    notify("A program is already running; use :RunStop before starting another")
-    return
-  end
-
   local file = vim.api.nvim_buf_get_name(0)
   if file == "" then
     notify("Save this file before running it", vim.log.levels.WARN)
