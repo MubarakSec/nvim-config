@@ -58,28 +58,44 @@ local function clear_marks()
   end
 end
 
+local block_queries = {
+  python = [[ (function_definition) @def (class_definition) @class ]],
+  lua = [[ (function_declaration) @def (function_definition) @def ]],
+  javascript = [[ (function_declaration) @def (method_definition) @def ]],
+  typescript = [[ (function_declaration) @def (method_definition) @def ]],
+  go = [[ (function_declaration) @def (method_declaration) @def ]],
+  rust = [[ (function_item) @def (struct_item) @class ]],
+}
+
 local function add_block_hints(bufnr)
   bufnr = bufnr or vim.api.nvim_get_current_buf()
-  local ok, parser = pcall(vim.treesitter.get_parser, bufnr)
-  if not ok then return end
-  local root = parser:parse()[1]:root()
-  local ok2, query = pcall(vim.treesitter.query.parse, "python", [[
-    (function_definition) @def
-    (class_definition) @class
-  ]])
-  if not ok2 then return end
+  if not vim.api.nvim_buf_is_valid(bufnr) then return end
+  local ft = vim.bo[bufnr].filetype
+  local source = block_queries[ft]
+  if not source then return end
+  local ok, parser = pcall(vim.treesitter.get_parser, bufnr, ft)
+  if not ok or not parser then return end
+  local ok2, query = pcall(vim.treesitter.query.parse, ft, source)
+  if not ok2 or not query then return end
+  local ok3, tree = pcall(function()
+    return parser:parse()[1]
+  end)
+  if not ok3 or not tree then return end
+  local root = tree:root()
   local seen = {}
-  for _, node, _ in query:iter_captures(root, bufnr, 0, -1) do
-    local row = node:start()
-    if not seen[row] then
-      seen[row] = true
-      vim.api.nvim_buf_set_extmark(bufnr, ns, row, 0, {
-        sign_text = "╎",
-        sign_hl_group = "Comment",
-        priority = 200,
-      })
+  pcall(function()
+    for _, node in query:iter_captures(root, bufnr, 0, -1) do
+      local row = node:start()
+      if not seen[row] then
+        seen[row] = true
+        vim.api.nvim_buf_set_extmark(bufnr, ns, row, 0, {
+          sign_text = "╎",
+          sign_hl_group = "Comment",
+          priority = 200,
+        })
+      end
     end
-  end
+  end)
 end
 
 --- Save / restore helpers -----------------------------------------------
@@ -113,6 +129,7 @@ function M.enable()
   save_hl("Cursor")
 
   save_opt("shiftwidth")
+  state.saved.buf_shiftwidth = vim.bo.shiftwidth
   save_opt("signcolumn")
   save_opt("foldcolumn")
   save_opt("showtabline")
@@ -160,7 +177,18 @@ function M.enable()
   end
 
   clear_marks()
-  add_block_hints()
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_loaded(buf) then pcall(add_block_hints, buf) end
+  end
+  state.block_group = vim.api.nvim_create_augroup("TeachingBlocks", { clear = true })
+  vim.api.nvim_create_autocmd("FileType", {
+    group = state.block_group,
+    callback = function(event)
+      vim.schedule(function()
+        if state.active and vim.api.nvim_buf_is_valid(event.buf) then add_block_hints(event.buf) end
+      end)
+    end,
+  })
   start_cmdwatch()
 
   vim.cmd("redraw!")
@@ -172,6 +200,10 @@ function M.disable()
   if not state.active then return end
 
   stop_cmdwatch()
+  if state.block_group then
+    pcall(vim.api.nvim_del_augroup_by_id, state.block_group)
+    state.block_group = nil
+  end
 
   restore_hl("SnacksIndent")
   restore_hl("CursorLine")
@@ -180,6 +212,9 @@ function M.disable()
   restore_hl("Cursor")
 
   restore_opt("shiftwidth")
+  if state.saved.buf_shiftwidth ~= nil and vim.api.nvim_buf_is_valid(0) then
+    vim.bo.shiftwidth = state.saved.buf_shiftwidth
+  end
   restore_opt("signcolumn")
   restore_opt("foldcolumn")
   restore_opt("showtabline")
@@ -215,6 +250,7 @@ function M.disable()
   state.saved = {}
   state.stopped_clients = {}
   state.active = false
+  state.block_group = nil
   vim.notify("Teaching mode OFF")
 end
 

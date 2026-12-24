@@ -39,6 +39,19 @@ vim.api.nvim_create_autocmd("BufReadPost", {
 })
 
 vim.api.nvim_create_autocmd("FileType", {
+  group = group("treesitter_folds"),
+  callback = function(event)
+    if pcall(vim.treesitter.get_parser, event.buf) then
+      vim.wo.foldmethod = "expr"
+      vim.wo.foldexpr = "v:lua.vim.treesitter.foldexpr()"
+    else
+      vim.wo.foldmethod = "indent"
+      vim.wo.foldexpr = ""
+    end
+  end,
+})
+
+vim.api.nvim_create_autocmd("FileType", {
   group = group("filetype_options"),
   callback = function()
     vim.opt_local.formatoptions:remove({ "c", "r", "o" })

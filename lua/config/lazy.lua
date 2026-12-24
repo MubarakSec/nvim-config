@@ -24,8 +24,7 @@ require("lazy").setup({ { import = "plugins" } }, {
     colorscheme = { "catppuccin", "catppuccin-latte", "habamax" },
   },
   checker = {
-    enabled = true,
-    notify = false,
+    enabled = false,
   },
   change_detection = {
     notify = false,

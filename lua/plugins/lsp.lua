@@ -24,7 +24,7 @@ return {
     opts = {
       ensure_installed = languages.tools,
       auto_update = false,
-      run_on_start = true,
+      run_on_start = false,
       start_delay = 1500,
       debounce_hours = 24,
     },
@@ -139,15 +139,6 @@ return {
           },
         },
         ts_ls = {
-          init_options = {
-            hostInfo = "neovim",
-            tsserver = {
-              -- TypeScript 7 no longer ships the legacy tsserver.js expected
-              -- by typescript-language-server 5.x. Prefer each project's
-              -- TypeScript and keep a compatible editor-local fallback.
-              fallbackPath = vim.fn.stdpath("data") .. "/typescript/node_modules/typescript/lib",
-            },
-          },
           settings = {
             javascript = {
               inlayHints = {

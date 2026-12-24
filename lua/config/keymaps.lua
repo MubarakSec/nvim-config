@@ -1,7 +1,7 @@
 local map = vim.keymap.set
 
-map({ "n", "i", "x", "s" }, "<C-s>", "<cmd>silent update<cr>", { desc = "Save file" })
-map("n", "<Esc>", "<cmd>nohlsearch<cr>", { desc = "Clear search highlight" })
+map({ "n", "x" }, "<C-s>", "<cmd>silent update<cr>", { desc = "Save file" })
+map("n", "<leader>hc", "<cmd>noh<cr>", { desc = "Clear search highlight" })
 map("n", "<leader>qq", "<cmd>qa<cr>", { desc = "Quit all" })
 
 map("n", "<S-h>", "<cmd>bprevious<cr>", { desc = "Previous buffer" })

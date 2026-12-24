@@ -1,3 +1,8 @@
+-- Strictly opt-in: set MINUET_ENABLE=1 to load local Ollama completions.
+if vim.env.MINUET_ENABLE ~= "1" then
+  return {}
+end
+
 return {
   {
     "milanglacier/minuet-ai.nvim",

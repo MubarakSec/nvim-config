@@ -34,7 +34,7 @@ Which-key show the available groups.
 
 Required for the core experience:
 
-- Neovim 0.11.x
+- Neovim 0.11 or newer (dotfiles pins 0.13.0)
 - Git, Node/npm, Python 3, and ripgrep
 - A Nerd Font in the terminal
 - `fd` or `fdfind` for the explorer
@@ -42,15 +42,16 @@ Required for the core experience:
 Useful optional runtimes depend on what you edit: GCC/G++, Go, Rust/Cargo,
 Lua, Dart/Flutter, `tsx` or Deno, and a working system clipboard provider.
 
-This machine has `fd` and Lazygit installed in `~/.local/bin`. Make sure that
-directory remains in `PATH`. Mason owns the editor's language servers,
-formatters, linters, and debug adapters under `~/.local/share/nvim/mason`.
+Local setup: make sure `fd`/`fdfind` and `lazygit` are on `PATH` (dotfiles
+installs them into `~/.local/bin`, which its shell block adds to `PATH`). Mason
+owns the editor's language servers, formatters, linters, and debug adapters
+under `~/.local/share/nvim/mason`.
 
 On first setup or after copying this config to another machine:
 
 1. Start Neovim and run `:Lazy sync`.
-2. Open `:Mason` and confirm the desired tools, or run
-   `:MasonToolsUpdate` to install/update the formatter tool list.
+2. Run `:MasonToolsInstall` explicitly to install the formatter/linter tools
+   (`run_on_start` is disabled; Mason has no lockfile, so record versions).
 3. Open a source file; Mason LSP installs any missing configured server in the
    background.
 4. Run `:checkhealth`.
@@ -96,10 +97,11 @@ These mappings appear on buffers with an attached LSP where appropriate.
 | --- | --- |
 | `<C-Space>` | Open completion or documentation |
 | `Tab` / `Shift-Tab` | Select completion or move through snippet fields |
-| `s` / `S` | Flash jump / Treesitter jump |
+| `s` / `S` | Flash jump (normal/operator) / Treesitter jump; visual `S` stays with nvim-surround |
 | `gc` | Comment using Neovim's native operator |
 | `<leader>cn` / `<leader>cp` | Swap next / previous parameter |
-| `<C-S>` | Save from normal, insert, or visual mode |
+| `<C-S>` | Save from normal or visual mode |
+| `<leader>hc` | Clear search highlight |
 
 ### Run, debug, terminal, and Git
 
@@ -124,8 +126,10 @@ Flutter commands live under `<leader>F`: `Fr` run, `Fl` reload, `FR` restart,
 quit.
 
 Other useful mappings include `<leader>z` for Zen mode, `<leader>.` for a
-scratch buffer, `<leader>t` for Rival Academy, and `<leader>u...` for UI
-toggles.
+scratch buffer, `<leader>t` for Rival Academy, `<leader>u...` for UI toggles,
+`<leader>uT` for teaching mode, `<leader>uk` for the Arabic keymap, and
+`<leader>ur` for RTL direction. Rival Academy, the runner, and teaching load
+lazily on first command/key use so startup stays small.
 
 ## Rival Academy
 
@@ -188,7 +192,7 @@ Configured LSPs:
 Formatting and language diagnostics:
 
 - Lua: StyLua
-- Python: isort, then Black
+- Python: Ruff formatter when available, otherwise isort then Black
 - JavaScript, TypeScript, JSON, YAML, CSS, HTML, Markdown, and related formats:
   Prettier, preferring a project's `node_modules/.bin/prettier`
 - PHP: PHP-CS-Fixer
@@ -208,14 +212,13 @@ Format-on-save is enabled by default. Use:
 - `:FormatToggle!` or `<leader>uF` to toggle only the current buffer.
 
 Persistent undo, crash-recovery swap files, and write-time backup protection
-are enabled. Swap files live under Neovim's state directory rather than beside
-project files.
+are enabled. Swap and undo files live under Neovim's state directory rather
+than beside project files.
 
 Python formatting and debugging prefer `.venv/bin` or `venv/bin` in the
 current file's project. JavaScript projects prefer their local Prettier and
-TypeScript. An editor-local TypeScript 5.9 installation is kept as a fallback
-because TypeScript 7 removed the legacy server entry point still required by
-the current `typescript-language-server`.
+TypeScript; `ts_ls` uses the project's TypeScript (install `typescript` in the
+project when TypeScript 7 removed the legacy `tsserver.js` entry point).
 
 ## Config layout
 
@@ -229,6 +232,9 @@ lua/config/
   format.lua        one formatter selector and save hook
   runner.lua        project-aware execution
   tutor.lua         Rival Academy progress, retry, and practice arenas
+  teaching.lua      teaching mode (lazy)
+  lazy_load.lua     lazy command/key stubs for tutor, runner, teaching
+  icons.lua         shared diagnostics/git/dap glyphs
   lazy.lua          plugin bootstrap and manager settings
 lua/plugins/
   ui.lua            theme, dashboard, explorer, picker, status UI
@@ -240,8 +246,13 @@ lua/plugins/
   git.lua           Gitsigns and Diffview
   debug.lua         DAP adapters and UI
   flutter.lua       Dart/Flutter workflow
+  markdown.lua      live Markdown preview
+  minuet.lua        optional local Ollama completions (MINUET_ENABLE=1)
   codecompanion.lua optional AI workflow
 ```
+
+Also tracked at the repo root: `TUTOR.md`, `TUTOR2.md`, `TUTOR_TERMINAL.md`
+(course content) and `.stylua.toml`.
 
 Add languages in `lua/config/languages.lua`, then place server-specific
 settings in `lua/plugins/lsp.lua`. Add formatter sources only in
@@ -251,7 +262,9 @@ settings in `lua/plugins/lsp.lua`. Add formatter sources only in
 
 - `:Lazy` manages plugins and the lockfile; use `:Lazy update` deliberately.
 - `:Mason` shows installed external tools.
-- `:TSUpdate` updates compatible Treesitter parsers.
+- Treesitter parsers are installed from `ensure_installed` (`auto_install`
+  is off); run `:TSUpdate` deliberately alongside `lazy-lock.json` updates.
+- The lazy.nvim update checker is disabled; updates are manual.
 - `:checkhealth snacks`, `:checkhealth vim.lsp`, and `:checkhealth` are useful
   focused checks.
 - The Treesitter `master` branch and Aerial's `nvim-0.11` branch are pinned
@@ -261,6 +274,10 @@ settings in `lua/plugins/lsp.lua`. Add formatter sources only in
 `lazy-lock.json` should be kept with this config so updates remain reproducible.
 
 ## Optional AI setup
+
+Minuet/Ollama completions are opt-in: start Neovim with `MINUET_ENABLE=1` to
+load `lua/plugins/minuet.lua` and its blink source. Nothing connects to
+`localhost:11434` otherwise.
 
 CodeCompanion is configured to use GitHub Copilot. It remains dormant until an
 AI command is used. Run `:Copilot setup` once and complete GitHub's browser

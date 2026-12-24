@@ -1,7 +1,7 @@
 local opt = vim.opt
 
 opt.encoding = "utf-8"
-opt.fileencodings = { "utf-8", "cp1256", "latin1" }
+opt.fileencodings = { "ucs-bom", "utf-8", "cp1256", "latin1" }
 opt.number = true
 opt.relativenumber = true
 opt.cursorline = true
@@ -33,11 +33,19 @@ opt.listchars = {
 opt.ignorecase = true
 opt.smartcase = true
 opt.inccommand = "split"
-opt.grepprg = "rg --vimgrep --smart-case --hidden"
+opt.grepprg = "rg --vimgrep --smart-case --hidden --glob=!.git --glob=!node_modules"
 opt.grepformat = "%f:%l:%c:%m"
 
 opt.mouse = "a"
-opt.clipboard = "unnamedplus"
+-- Only attach the system clipboard when a provider is available locally.
+local has_clipboard = vim.fn.executable("wl-copy") == 1
+  or vim.fn.executable("xclip") == 1
+  or vim.fn.executable("xsel") == 1
+if has_clipboard and vim.env.SSH_TTY == nil then
+  opt.clipboard = "unnamedplus"
+else
+  opt.clipboard = ""
+end
 opt.completeopt = { "menu", "menuone", "noselect" }
 opt.pumheight = 12
 opt.confirm = true
@@ -48,20 +56,24 @@ opt.splitbelow = true
 opt.splitkeep = "screen"
 opt.laststatus = 3
 opt.showmode = false
-opt.cmdheight = 0
+opt.cmdheight = 1
 opt.winborder = "rounded"
 
 opt.undofile = true
-local swap_dir = vim.fn.stdpath("state") .. "/swap"
+local state_dir = vim.fn.stdpath("state")
+local swap_dir = state_dir .. "/swap"
+local undo_dir = state_dir .. "/undo"
 vim.fn.mkdir(swap_dir, "p")
+vim.fn.mkdir(undo_dir, "p")
 opt.directory = { swap_dir .. "//" }
+opt.undodir = { undo_dir .. "//" }
 opt.swapfile = true
 opt.backup = false
 opt.writebackup = true
 
 opt.updatetime = 200
 opt.timeoutlen = 300
-opt.ttimeoutlen = 10
+opt.ttimeoutlen = 25
 opt.autoread = true
 
 opt.termguicolors = true
@@ -86,9 +98,7 @@ opt.sessionoptions = {
 opt.foldlevel = 99
 opt.foldlevelstart = 99
 opt.foldenable = true
-opt.foldmethod = "expr"
-opt.foldexpr = "v:lua.vim.treesitter.foldexpr()"
-opt.foldtext = ""
+opt.foldmethod = "indent"
 opt.fillchars = {
   eob = " ",
   fold = " ",

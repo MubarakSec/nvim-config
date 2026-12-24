@@ -53,8 +53,7 @@ return {
 
   {
     "folke/snacks.nvim",
-    lazy = false,
-    priority = 1000,
+    event = "VeryLazy",
     opts = {
       bigfile = { enabled = true },
       dashboard = {

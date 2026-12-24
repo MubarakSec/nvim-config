@@ -3,7 +3,6 @@ return {
     "nvim-treesitter/nvim-treesitter",
     branch = "master",
     event = { "BufReadPost", "BufNewFile" },
-    build = ":TSUpdate",
     dependencies = {
       { "nvim-treesitter/nvim-treesitter-textobjects", branch = "master" },
     },
@@ -11,7 +10,7 @@ return {
       require("nvim-treesitter.configs").setup({
         ensure_installed = require("config.languages").parsers,
         sync_install = false,
-        auto_install = true,
+        auto_install = false,
         highlight = {
           enable = true,
           additional_vim_regex_highlighting = { "markdown" },

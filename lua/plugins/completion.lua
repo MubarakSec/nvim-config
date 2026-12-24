@@ -1,3 +1,23 @@
+-- Minuet is strictly opt-in via MINUET_ENABLE=1 (see minuet.lua).
+local minuet_enabled = vim.env.MINUET_ENABLE == "1"
+
+local sources_default = { "lazydev", "lsp", "path", "snippets", "buffer" }
+local providers = {
+  lazydev = {
+    name = "LazyDev",
+    module = "lazydev.integrations.blink",
+    score_offset = 100,
+  },
+}
+if minuet_enabled then
+  sources_default[#sources_default + 1] = "minuet"
+  providers.minuet = {
+    name = "Minuet",
+    module = "minuet.blink",
+    score_offset = -10,
+  }
+end
+
 return {
   {
     "saghen/blink.cmp",
@@ -38,19 +58,8 @@ return {
         },
       },
       sources = {
-        default = { "lazydev", "lsp", "path", "snippets", "buffer", "minuet" },
-        providers = {
-          lazydev = {
-            name = "LazyDev",
-            module = "lazydev.integrations.blink",
-            score_offset = 100,
-          },
-          minuet = {
-            name = "Minuet",
-            module = "minuet.blink",
-            score_offset = -10,
-          },
-        },
+        default = sources_default,
+        providers = providers,
       },
       snippets = { preset = "default" },
       signature = {
@@ -61,7 +70,7 @@ return {
         keymap = { preset = "cmdline" },
         completion = { menu = { auto_show = false } },
       },
-      fuzzy = { implementation = "prefer_rust_with_warning" },
+      fuzzy = { implementation = "lua" },
     },
     opts_extend = { "sources.default" },
   },
